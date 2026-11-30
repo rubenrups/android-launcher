@@ -134,7 +134,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
 
     val scroll = rememberScrollState()
     // While car mode is up, follow the position so the last fix before you leave the car is where it was parked.
-    TrackLocation(enabled = settings.carParkedOn) { viewModel.recordFix(it.toFix()) }
+    TrackLocation(enabled = settings.carParkedOn, onStop = { viewModel.flushFix() }) { viewModel.recordFix(it.toFix()) }
     // Scrolled down and then left alone: after a while, glide back to the top so the cards you check most are in view
     // again. Touching or scrolling restarts the wait. The glide itself must not restart it: it makes the scroll state
     // "in progress" too, which used to cancel the glide after its first frame, so it never got anywhere.

@@ -19,6 +19,7 @@ import android.appwidget.AppWidgetProviderInfo
 import com.rubenrups.launcher.data.AppRepository
 import com.rubenrups.launcher.data.IconPack
 import com.rubenrups.launcher.data.LauncherPrefs
+import com.rubenrups.launcher.data.LastFixStore
 import com.rubenrups.launcher.data.LauncherPrefsHolder
 import com.rubenrups.launcher.data.Destination
 import com.rubenrups.launcher.data.BackupScheduler
@@ -338,11 +339,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Follows the drive: the newest position, kept so it can become the parked spot when the car's Bluetooth lets go. */
-    fun recordFix(fix: com.rubenrups.launcher.data.GeoFix) = update { it.copy(lastFix = fix) }
+    fun recordFix(fix: com.rubenrups.launcher.data.GeoFix) = LastFixStore.put(getApplication(), fix)
+
+    /** Persists the newest position when tracking stops. */
+    fun flushFix() = LastFixStore.flush(getApplication())
 
     /** Saves the newest position as the parked spot; false when there is none recent enough (a few minutes) to trust. */
     fun parkHere(): Boolean {
-        val fix = settings.value.lastFix?.takeIf { System.currentTimeMillis() - it.timeMs < PARK_FIX_MAX_AGE_MS } ?: return false
+        val fix = LastFixStore.recent(getApplication(), LastFixStore.PARK_NOW_MAX_AGE_MS) ?: return false
         update { it.copy(parkedSpot = fix) }
         return true
     }
@@ -716,7 +720,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     companion object {
         private const val SEEK_STEP_MS = 15_000L
-        private const val PARK_FIX_MAX_AGE_MS = 5 * 60_000L
 
         /** Swipe-gesture target that opens the dashboard instead of an app. */
         const val ACTION_DASHBOARD = GestureActions.DASHBOARD

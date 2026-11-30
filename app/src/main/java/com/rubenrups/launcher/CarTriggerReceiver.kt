@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import com.rubenrups.launcher.data.LastFixStore
 import com.rubenrups.launcher.data.LauncherPrefsHolder
 import com.rubenrups.launcher.data.ProfileSignals
 
@@ -28,7 +29,7 @@ class CarTriggerReceiver : BroadcastReceiver() {
                 if (intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED && settings.carParkedOn &&
                     device?.address in settings.carBluetoothDevices
                 ) {
-                    val fix = settings.lastFix?.takeIf { System.currentTimeMillis() - it.timeMs < 10 * 60_000L }
+                    val fix = LastFixStore.recent(context, LastFixStore.DISCONNECT_MAX_AGE_MS)
                     if (fix != null) LauncherPrefsHolder.get(context).update { it.copy(parkedSpot = fix) }
                 }
                 if (!settings.carAutoBluetooth) return

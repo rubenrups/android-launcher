@@ -25,9 +25,10 @@ internal fun hasLocationPermission(context: Context): Boolean =
  * location permission) and hands every fix to [onFix]. Does nothing when [enabled] is false or permission is missing.
  */
 @Composable
-internal fun TrackLocation(enabled: Boolean, minDistanceM: Float = 10f, intervalMs: Long = 20_000L, onFix: (Location) -> Unit) {
+internal fun TrackLocation(enabled: Boolean, minDistanceM: Float = 10f, intervalMs: Long = 20_000L, onStop: () -> Unit = {}, onFix: (Location) -> Unit) {
     val context = LocalContext.current
     val current by rememberUpdatedState(onFix)
+    val stopped by rememberUpdatedState(onStop)
     DisposableEffect(enabled) {
         val manager = context.getSystemService(LocationManager::class.java)
         val listener = LocationListener { location -> current(location) }
@@ -40,7 +41,10 @@ internal fun TrackLocation(enabled: Boolean, minDistanceM: Float = 10f, interval
                 }
             }
         }
-        onDispose { runCatching { manager?.removeUpdates(listener) } }
+        onDispose {
+            runCatching { manager?.removeUpdates(listener) }
+            stopped()
+        }
     }
 }
 
