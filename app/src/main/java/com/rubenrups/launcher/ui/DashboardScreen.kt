@@ -608,8 +608,10 @@ private fun QuickSettingsCard(viewModel: LauncherViewModel) {
 private fun ParkedCard(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val context = LocalContext.current
     val spot = settings.parkedSpot
-    val permitted = remember(settings.carParkedOn) { hasLocationPermission(context) }
-    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    var permitted by remember(settings.carParkedOn) { mutableStateOf(hasLocationPermission(context)) }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        permitted = result.values.any { it }
+    }
     val timeFormat = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
     val half = LocalHalfCard.current
     Card {
@@ -618,7 +620,7 @@ private fun ParkedCard(viewModel: LauncherViewModel, settings: LauncherSettings)
             !permitted -> Text(
                 "＋ Allow location to remember where you park",
                 color = Accent, fontSize = if (half) 15.sp else 18.sp,
-                modifier = Modifier.clickable { ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }.padding(vertical = 10.dp),
+                modifier = Modifier.clickable { ask.launch(LOCATION_PERMISSIONS) }.padding(vertical = 10.dp),
             )
             spot == null -> {
                 Text(

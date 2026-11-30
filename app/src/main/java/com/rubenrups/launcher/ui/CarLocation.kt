@@ -14,8 +14,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import com.rubenrups.launcher.data.GeoFix
 
+/** Both are requested and either is enough: from Android 12 the user may grant approximate location only. */
+internal val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
 internal fun hasLocationPermission(context: Context): Boolean =
-    context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    LOCATION_PERMISSIONS.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
 /**
  * Follows the phone's position while this is on screen (and only then, so it needs just the "while using the app"

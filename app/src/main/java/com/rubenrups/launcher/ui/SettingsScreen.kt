@@ -824,8 +824,8 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
 @Composable
 private fun ParkedCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) viewModel.update { it.copy(carParkedOn = true) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.any { it }) viewModel.update { it.copy(carParkedOn = true) }
     }
     Group("Parked car card") {
         SwitchRow(
@@ -836,7 +836,7 @@ private fun ParkedCardGroup(viewModel: LauncherViewModel, settings: LauncherSett
             when {
                 !on -> viewModel.update { it.copy(carParkedOn = false) }
                 com.rubenrups.launcher.ui.hasLocationPermission(context) -> viewModel.update { it.copy(carParkedOn = true) }
-                else -> ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                else -> ask.launch(com.rubenrups.launcher.ui.LOCATION_PERMISSIONS)
             }
         }
         if (settings.carParkedOn) {
