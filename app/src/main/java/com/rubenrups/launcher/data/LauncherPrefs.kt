@@ -69,6 +69,31 @@ object DashboardModules {
     )
 }
 
+/** Home-screen cards (clock, hourly weather) that are placed like widgets and kept in the order they were added. */
+object HomeCards {
+    const val CLOCK = "clock"
+    const val WEATHER = "weather"
+
+    val all: List<Pair<String, String>> = listOf(CLOCK to "Clock", WEATHER to "Weather")
+
+    /** Parses the stored list: unknown keys and repeats are dropped, so a bad value never shows a broken card. */
+    fun parse(stored: String, separator: String): List<String> =
+        stored.split(separator).filter { key -> all.any { it.first == key } }.distinct()
+
+    fun add(cards: List<String>, key: String): List<String> =
+        if (key in cards || all.none { it.first == key }) cards else cards + key
+
+    fun remove(cards: List<String>, key: String): List<String> = cards - key
+
+    /** Moves [key] one step up (-1) or down (+1); at either end, or for a card that is not placed, nothing changes. */
+    fun move(cards: List<String>, key: String, delta: Int): List<String> {
+        val from = cards.indexOf(key)
+        val to = from + delta
+        if (from < 0 || to !in cards.indices) return cards
+        return cards.toMutableList().apply { add(to, removeAt(from)) }
+    }
+}
+
 data class LauncherSettings(
     val favourites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
@@ -162,6 +187,11 @@ data class LauncherSettings(
     /** Most recently launched app keys, newest first. */
     val recents: List<String> = emptyList(),
     val widgetIds: List<Int> = emptyList(),
+    /** The [HomeCards] placed on the home screen, top to bottom. */
+    val homeCards: List<String> = emptyList(),
+    val homeClockShowDate: Boolean = true,
+    val homeWeatherShowHourly: Boolean = true,
+    val homeCardsOpacity: Int = 45,
     /** Optional read-only GitHub token so the update check can see a private repository. */
     val updateToken: String = "",
     /** Dark text when the wallpaper is light. Off by default: white text with a shadow suits most wallpapers. */
@@ -499,6 +529,10 @@ class LauncherPrefs(context: Context) {
         homeRecentsBottomDp = prefs.getInt(KEY_HOME_RECENTS_BOTTOM, 0).coerceIn(0, 160),
         recents = prefs.getString(KEY_RECENTS, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() },
         widgetIds = prefs.getString(KEY_WIDGETS, "").orEmpty().split(SEPARATOR).mapNotNull { it.toIntOrNull() },
+        homeCards = HomeCards.parse(prefs.getString(KEY_HOME_CARDS, "").orEmpty(), SEPARATOR),
+        homeClockShowDate = prefs.getBoolean(KEY_HOME_CLOCK_DATE, true),
+        homeWeatherShowHourly = prefs.getBoolean(KEY_HOME_WEATHER_HOURLY, true),
+        homeCardsOpacity = prefs.getInt(KEY_HOME_CARDS_OPACITY, 45).coerceIn(0, 100),
         updateToken = readSecret(KEY_UPDATE_TOKEN),
         adaptiveText = prefs.getBoolean(KEY_ADAPTIVE_TEXT, false),
         twoColumnsLandscape = prefs.getBoolean(KEY_TWO_COLUMNS, true),
@@ -671,6 +705,10 @@ class LauncherPrefs(context: Context) {
             .putInt(KEY_HOME_RECENTS_BOTTOM, s.homeRecentsBottomDp)
             .putString(KEY_RECENTS, s.recents.joinToString(SEPARATOR))
             .putString(KEY_WIDGETS, s.widgetIds.joinToString(SEPARATOR))
+            .putString(KEY_HOME_CARDS, s.homeCards.joinToString(SEPARATOR))
+            .putBoolean(KEY_HOME_CLOCK_DATE, s.homeClockShowDate)
+            .putBoolean(KEY_HOME_WEATHER_HOURLY, s.homeWeatherShowHourly)
+            .putInt(KEY_HOME_CARDS_OPACITY, s.homeCardsOpacity)
             .putString(KEY_UPDATE_TOKEN, sealSecret(s.updateToken))
             .putBoolean(KEY_ADAPTIVE_TEXT, s.adaptiveText)
             .putBoolean(KEY_TWO_COLUMNS, s.twoColumnsLandscape)
@@ -943,6 +981,10 @@ class LauncherPrefs(context: Context) {
         const val KEY_HOME_RECENTS_BOTTOM = "home_recents_bottom_dp"
         const val KEY_RECENTS = "recents"
         const val KEY_WIDGETS = "widgets"
+        const val KEY_HOME_CARDS = "home_cards"
+        const val KEY_HOME_CLOCK_DATE = "home_clock_date"
+        const val KEY_HOME_WEATHER_HOURLY = "home_weather_hourly"
+        const val KEY_HOME_CARDS_OPACITY = "home_cards_opacity"
         const val KEY_UPDATE_TOKEN = "update_token"
         const val KEY_ADAPTIVE_TEXT = "adaptive_text"
         const val KEY_TWO_COLUMNS = "two_columns_landscape"

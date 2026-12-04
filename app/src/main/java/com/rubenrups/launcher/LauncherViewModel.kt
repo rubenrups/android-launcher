@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.rubenrups.launcher.data.AppEntry
 import com.rubenrups.launcher.data.AppUsage
 import com.rubenrups.launcher.data.CallContact
+import com.rubenrups.launcher.data.HomeCards
 import com.rubenrups.launcher.data.AppFolder
 import com.rubenrups.launcher.data.AppInfo
 import com.rubenrups.launcher.data.Entry
@@ -663,6 +664,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             s.copy(widgetIds = s.widgetIds.toMutableList().apply { add(to, removeAt(from)) })
         }
     }
+
+    fun addHomeCard(key: String) = update { it.copy(homeCards = HomeCards.add(it.homeCards, key)) }
+
+    fun moveHomeCard(key: String, delta: Int) = update { it.copy(homeCards = HomeCards.move(it.homeCards, key, delta)) }
+
+    fun removeHomeCard(key: String) = update { it.copy(homeCards = HomeCards.remove(it.homeCards, key)) }
 
     fun removeWidget(id: Int) {
         widgets.delete(id)

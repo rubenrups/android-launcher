@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
+import com.rubenrups.launcher.data.HomeCards
 import com.rubenrups.launcher.data.AppsSource
 import com.rubenrups.launcher.data.ContextProfile
 import com.rubenrups.launcher.data.Diagnostics
@@ -374,6 +375,29 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
                 viewModel.update { it.copy(weatherFahrenheit = v) }
             }
             Hint("Weather comes from open-meteo.com and only the city name is sent.")
+        }
+    }
+    Group("Home cards") {
+        HomeCards.all.forEach { (cardKey, label) ->
+            SwitchRow(
+                "$label card",
+                cardKey in settings.homeCards,
+                subtitle = "Also in the home screen menu: Add $label card",
+            ) { v -> if (v) viewModel.addHomeCard(cardKey) else viewModel.removeHomeCard(cardKey) }
+        }
+        if (HomeCards.CLOCK in settings.homeCards) {
+            SwitchRow("Clock card: show date", settings.homeClockShowDate) { v -> viewModel.update { it.copy(homeClockShowDate = v) } }
+        }
+        if (HomeCards.WEATHER in settings.homeCards) {
+            SwitchRow("Weather card: show hourly row", settings.homeWeatherShowHourly) { v ->
+                viewModel.update { it.copy(homeWeatherShowHourly = v) }
+            }
+            Hint("The weather card uses the Weather switch and city under Header.")
+        }
+        if (settings.homeCards.isNotEmpty()) {
+            SliderRow("Card background", "${settings.homeCardsOpacity}%", settings.homeCardsOpacity.toFloat(), 0f..100f) { v ->
+                viewModel.update { it.copy(homeCardsOpacity = v.toInt()) }
+            }
         }
     }
     Group("Header layout") {
