@@ -19,6 +19,7 @@ import android.appwidget.AppWidgetProviderInfo
 import com.rubenrups.launcher.data.AppRepository
 import com.rubenrups.launcher.data.IconPack
 import com.rubenrups.launcher.data.LauncherPrefs
+import com.rubenrups.launcher.data.LastFixStore
 import com.rubenrups.launcher.data.LauncherPrefsHolder
 import com.rubenrups.launcher.data.Destination
 import com.rubenrups.launcher.data.BackupScheduler
@@ -341,6 +342,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             s.withGestures(transform(s.gestureSet()))
         }
     }
+
+    /** Follows the drive: the newest position, kept so it can become the parked spot when the car's Bluetooth lets go. */
+    fun recordFix(fix: com.rubenrups.launcher.data.GeoFix) = LastFixStore.put(getApplication(), fix)
+
+    /** Persists the newest position when tracking stops. */
+    fun flushFix() = LastFixStore.flush(getApplication())
+
+    /** Saves the newest position as the parked spot; false when there is none recent enough (a few minutes) to trust. */
+    fun parkHere(): Boolean {
+        val fix = LastFixStore.recent(getApplication(), LastFixStore.PARK_NOW_MAX_AGE_MS) ?: return false
+        update { it.copy(parkedSpot = fix) }
+        return true
+    }
+
+    fun clearParked() = update { it.copy(parkedSpot = null) }
 
     fun addCarApp(key: String) = editCarLayout { c -> if (key.isBlank() || key in c.apps) c else c.copy(apps = c.apps + key) }
 

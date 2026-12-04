@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import com.rubenrups.launcher.data.LastFixStore
 import com.rubenrups.launcher.data.LauncherPrefsHolder
 import com.rubenrups.launcher.data.ProfileSignals
 
@@ -24,6 +25,13 @@ class CarTriggerReceiver : BroadcastReceiver() {
                 }
                 // Context profiles follow every device, whether or not car mode cares about it.
                 device?.address?.let { ProfileSignals.onBluetooth(context, it, intent.action == BluetoothDevice.ACTION_ACL_CONNECTED) }
+                // Leaving the car: the last position seen while car mode was open (and recent enough) is where it was parked.
+                if (intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED && settings.carParkedOn &&
+                    device?.address in settings.carBluetoothDevices
+                ) {
+                    val fix = LastFixStore.recent(context, LastFixStore.DISCONNECT_MAX_AGE_MS)
+                    if (fix != null) LauncherPrefsHolder.get(context).update { it.copy(parkedSpot = fix) }
+                }
                 if (!settings.carAutoBluetooth) return
                 if (device?.address !in settings.carBluetoothDevices) return
                 if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED) {
