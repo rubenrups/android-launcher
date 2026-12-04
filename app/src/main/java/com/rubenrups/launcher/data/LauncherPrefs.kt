@@ -52,6 +52,7 @@ object DashboardModules {
     const val RECENTS = "recents"
     const val NOTIFICATIONS = "notifications"
     const val PARKED = "parked"
+    const val AGENDA = "agenda"
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -62,6 +63,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         NOTIFICATIONS to "Notifications",
+        AGENDA to "Agenda",
         APPS to "Quick launch apps",
         RECENTS to "Recent apps",
         CALLS to "Call buttons",
@@ -102,6 +104,10 @@ data class LauncherSettings(
     val iconPack: String? = null,
     val folders: List<AppFolder> = emptyList(),
     val showCalendar: Boolean = false,
+    /** The agenda (the next few events) on the home screen, and in car mode as a card; the count and all-day apply to both. */
+    val showAgenda: Boolean = false,
+    val agendaCount: Int = 3,
+    val agendaAllDay: Boolean = false,
     val showWeather: Boolean = false,
     /** "stacked", "side" (a column beside the time), "wrap" (details wrapped beside the time) or "inline" (one wrapping row). */
     val headerLayout: String = "stacked",
@@ -133,6 +139,8 @@ data class LauncherSettings(
     /** Remember which app you pick for each search and show those first (see [SearchLearning]). */
     val learnSearches: Boolean = true,
     val searchPicks: Map<String, Map<String, Int>> = emptyMap(),
+    /** Apps that get a pause screen (and maybe a daily limit) before they open, by app key. */
+    val mindful: Map<String, MindfulRule> = emptyMap(),
     /** What "most used" counts (see [UsageWindow]): all time, the last 7 / 30 / 90 days, or fading. */
     val mostUsedWindow: String = UsageWindow.ALL,
     val drawerIconDp: Int = 52,
@@ -461,6 +469,9 @@ class LauncherPrefs(context: Context) {
         iconPack = prefs.getString(KEY_ICON_PACK, null),
         folders = decodeFolders(prefs.getString(KEY_FOLDERS, null)),
         showCalendar = prefs.getBoolean(KEY_SHOW_CALENDAR, false),
+        showAgenda = prefs.getBoolean(KEY_SHOW_AGENDA, false),
+        agendaCount = prefs.getInt(KEY_AGENDA_COUNT, 3).coerceIn(1, 6),
+        agendaAllDay = prefs.getBoolean(KEY_AGENDA_ALL_DAY, false),
         showWeather = prefs.getBoolean(KEY_SHOW_WEATHER, false),
         headerLayout = prefs.getString(KEY_HEADER_LAYOUT, "stacked") ?: "stacked",
         headerShowDate = prefs.getBoolean(KEY_HEADER_DATE, true),
@@ -482,6 +493,7 @@ class LauncherPrefs(context: Context) {
         drawerFoldersPosition = prefs.getString(KEY_DRAWER_FOLDERS_POSITION, DrawerSort.FOLDERS_TOP) ?: DrawerSort.FOLDERS_TOP,
         learnSearches = prefs.getBoolean(KEY_LEARN_SEARCHES, true),
         searchPicks = decodePicks(prefs.getString(KEY_SEARCH_PICKS, null)),
+        mindful = MindfulCodec.decode(prefs.getString(KEY_MINDFUL, null)),
         mostUsedWindow = prefs.getString(KEY_MOST_USED_WINDOW, UsageWindow.ALL) ?: UsageWindow.ALL,
         drawerIconDp = prefs.getInt(KEY_DRAWER_ICON, 52).coerceIn(32, 80),
         drawerGridColumns = prefs.getInt(KEY_DRAWER_COLUMNS, 4).coerceIn(3, 7),
@@ -637,6 +649,9 @@ class LauncherPrefs(context: Context) {
             .putString(KEY_ICON_PACK, s.iconPack)
             .putString(KEY_FOLDERS, encodeFolders(s.folders))
             .putBoolean(KEY_SHOW_CALENDAR, s.showCalendar)
+            .putBoolean(KEY_SHOW_AGENDA, s.showAgenda)
+            .putInt(KEY_AGENDA_COUNT, s.agendaCount)
+            .putBoolean(KEY_AGENDA_ALL_DAY, s.agendaAllDay)
             .putBoolean(KEY_SHOW_WEATHER, s.showWeather)
             .putString(KEY_HEADER_LAYOUT, s.headerLayout)
             .putBoolean(KEY_HEADER_DATE, s.headerShowDate)
@@ -657,6 +672,7 @@ class LauncherPrefs(context: Context) {
             .putString(KEY_DRAWER_FOLDERS_POSITION, s.drawerFoldersPosition)
             .putBoolean(KEY_LEARN_SEARCHES, s.learnSearches)
             .putString(KEY_SEARCH_PICKS, encodePicks(s.searchPicks))
+            .putString(KEY_MINDFUL, MindfulCodec.encode(s.mindful))
             .putString(KEY_MOST_USED_WINDOW, s.mostUsedWindow)
             .putInt(KEY_DRAWER_ICON, s.drawerIconDp)
             .putInt(KEY_DRAWER_COLUMNS, s.drawerGridColumns)
@@ -1028,6 +1044,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_USAGE = "app_usage"
         const val KEY_APP_LABELS = "app_labels"
+        const val KEY_SHOW_AGENDA = "show_agenda"
+        const val KEY_AGENDA_COUNT = "agenda_count"
+        const val KEY_AGENDA_ALL_DAY = "agenda_all_day"
         const val KEY_HOME_RECENTS_SIDE_BY_SIDE = "home_recents_side_by_side"
         const val KEY_CAR_VOLUME_MUTE = "car_volume_mute"
         const val KEY_CAR_VOLUME_RING = "car_volume_ring"
@@ -1039,6 +1058,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_DRAWER_FOLDERS_POSITION = "drawer_folders_position"
         const val KEY_LEARN_SEARCHES = "learn_searches"
         const val KEY_SEARCH_PICKS = "search_picks"
+        const val KEY_MINDFUL = "mindful_apps"
         const val KEY_MOST_USED_WINDOW = "most_used_window"
         const val KEY_SEARCH_HIDDEN = "search_hidden"
         const val KEY_POPUP_GRID = "folder_popup_grid"
