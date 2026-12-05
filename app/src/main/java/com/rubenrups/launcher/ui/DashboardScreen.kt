@@ -529,14 +529,7 @@ private fun freeStorage(context: Context): String? = runCatching {
 private fun HourlyCard(hours: List<HourlyPoint>, city: String) {
     val context = LocalContext.current
     Card(
-        onClick = {
-            runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode("weather $city")))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
-        },
+        onClick = { openWeatherSearch(context, city) },
     ) {
         Text("Weather · $city", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))

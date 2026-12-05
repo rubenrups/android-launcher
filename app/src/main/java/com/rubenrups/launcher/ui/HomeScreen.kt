@@ -53,6 +53,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.TextButton
+import com.rubenrups.launcher.data.HomeCards
 import com.rubenrups.launcher.data.UpdateInfo
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -545,6 +546,41 @@ private fun HomeContent(
                 }
             }
             if (settings.notificationsPlacement == "below_media") notificationsBlock()
+            settings.homeCards.forEachIndexed { index, card ->
+                key(card) {
+                    // Hold a card for Move up / Move down / Remove, like a widget.
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        val cardModifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp).onLongPressAbove { menuOpen = true }
+                        when (card) {
+                            HomeCards.CLOCK -> HomeClockCard(settings, cardModifier)
+                            HomeCards.WEATHER -> HomeWeatherCard(
+                                settings,
+                                onOpenSettings = { viewModel.openSettings("HOME", "Home cards") },
+                                modifier = cardModifier,
+                            )
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (index > 0) {
+                                DropdownMenuItem(text = { Text("Move up") }, onClick = {
+                                    menuOpen = false
+                                    viewModel.moveHomeCard(card, -1)
+                                })
+                            }
+                            if (index < settings.homeCards.lastIndex) {
+                                DropdownMenuItem(text = { Text("Move down") }, onClick = {
+                                    menuOpen = false
+                                    viewModel.moveHomeCard(card, 1)
+                                })
+                            }
+                            DropdownMenuItem(text = { Text("Remove card") }, onClick = {
+                                menuOpen = false
+                                viewModel.removeHomeCard(card)
+                            })
+                        }
+                    }
+                }
+            }
             settings.widgetIds.forEachIndexed { index, id ->
                 key(id) {
                     // Hold a widget for Move up / Move down / Remove.
@@ -708,6 +744,12 @@ private fun HomeContent(
                         DropdownMenuItem(text = { Text("Add ${button.label} button") }, onClick = {
                             homeMenuAt = null
                             viewModel.addFavourite(button)
+                        })
+                    }
+                    HomeCards.all.filter { it.first !in settings.homeCards }.forEach { (cardKey, label) ->
+                        DropdownMenuItem(text = { Text("Add $label card") }, onClick = {
+                            homeMenuAt = null
+                            viewModel.addHomeCard(cardKey)
                         })
                     }
                     DropdownMenuItem(text = { Text("Add widget") }, onClick = {

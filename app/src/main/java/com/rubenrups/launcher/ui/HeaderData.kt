@@ -67,6 +67,18 @@ fun rememberWeather(enabled: Boolean, city: String, fahrenheit: Boolean): String
     return weather
 }
 
+/** Opens a web search for the weather in [city]: the target both car mode's and the home screen's weather card use. */
+fun openWeatherSearch(context: android.content.Context, city: String) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode("weather $city")),
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+}
+
 /** The next hours of weather for the dashboard; empty when weather is off, no city is set, or the lookup fails. */
 @Composable
 fun rememberHourlyWeather(enabled: Boolean, city: String, fahrenheit: Boolean): List<HourlyPoint> {
