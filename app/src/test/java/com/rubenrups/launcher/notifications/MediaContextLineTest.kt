@@ -1,0 +1,31 @@
+package com.rubenrups.launcher.notifications
+
+import com.rubenrups.launcher.data.LauncherSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MediaContextLineTest {
+    @Test
+    fun bothShowPlaylistThenAlbum() = assertEquals("Road trip · Abbey Road", mediaContextLine("Abbey Road", "Road trip"))
+
+    @Test
+    fun albumAloneWhenThereIsNoPlaylist() = assertEquals("Abbey Road", mediaContextLine("Abbey Road", ""))
+
+    @Test
+    fun playlistAloneWhenThereIsNoAlbum() = assertEquals("Road trip", mediaContextLine("", " Road trip "))
+
+    @Test
+    fun hiddenWhenNeitherIsKnown() = assertNull(mediaContextLine(" ", ""))
+
+    @Test
+    fun sameNameIsNotRepeated() = assertEquals("Abbey Road", mediaContextLine("Abbey Road", "abbey road"))
+
+    @Test
+    fun togglesDefaultToOff() {
+        val s = LauncherSettings()
+        assertFalse(s.mediaShowAlbum)
+        assertFalse(s.carMediaShowAlbum)
+    }
+}

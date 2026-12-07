@@ -217,6 +217,8 @@ data class LauncherSettings(
     /** The home-screen media player. */
     val mediaShowArt: Boolean = true,
     val mediaShowArtist: Boolean = true,
+    /** Album and/or playlist of the active session on its own line. */
+    val mediaShowAlbum: Boolean = false,
     val mediaShowSkip: Boolean = true,
     val mediaShowExtras: Boolean = true,
     val mediaSeekBar: Boolean = false,
@@ -226,6 +228,7 @@ data class LauncherSettings(
     /** The car-mode media card. */
     val carMediaShowArt: Boolean = true,
     val carMediaShowArtist: Boolean = true,
+    val carMediaShowAlbum: Boolean = false,
     val carMediaShowExtras: Boolean = true,
     val carMediaSeekBar: Boolean = false,
     /** How many notifications the car-mode notifications card lists. */
@@ -560,6 +563,7 @@ class LauncherPrefs(context: Context) {
         favouritesGridLabels = prefs.getBoolean(KEY_FAV_LABELS, true),
         mediaShowArt = prefs.getBoolean(KEY_MEDIA_ART, true),
         mediaShowArtist = prefs.getBoolean(KEY_MEDIA_ARTIST, true),
+        mediaShowAlbum = prefs.getBoolean(KEY_MEDIA_ALBUM, false),
         mediaShowSkip = prefs.getBoolean(KEY_MEDIA_SKIP, true),
         mediaShowExtras = prefs.getBoolean(KEY_MEDIA_EXTRAS, true),
         mediaSeekBar = prefs.getBoolean(KEY_MEDIA_SEEK, false),
@@ -568,6 +572,7 @@ class LauncherPrefs(context: Context) {
         mediaHideWhenPaused = prefs.getBoolean(KEY_MEDIA_HIDE_PAUSED, false),
         carMediaShowArt = prefs.getBoolean(KEY_CAR_MEDIA_ART, true),
         carMediaShowArtist = prefs.getBoolean(KEY_CAR_MEDIA_ARTIST, true),
+        carMediaShowAlbum = prefs.getBoolean(KEY_CAR_MEDIA_ALBUM, false),
         carMediaShowExtras = prefs.getBoolean(KEY_CAR_MEDIA_EXTRAS, true),
         carMediaSeekBar = prefs.getBoolean(KEY_CAR_MEDIA_SEEK, false),
         carNotificationCount = prefs.getInt(KEY_CAR_NOTIFS, 4).coerceIn(2, 8),
@@ -742,6 +747,7 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_FAV_LABELS, s.favouritesGridLabels)
             .putBoolean(KEY_MEDIA_ART, s.mediaShowArt)
             .putBoolean(KEY_MEDIA_ARTIST, s.mediaShowArtist)
+            .putBoolean(KEY_MEDIA_ALBUM, s.mediaShowAlbum)
             .putBoolean(KEY_MEDIA_SKIP, s.mediaShowSkip)
             .putBoolean(KEY_MEDIA_EXTRAS, s.mediaShowExtras)
             .putBoolean(KEY_MEDIA_SEEK, s.mediaSeekBar)
@@ -750,6 +756,7 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_MEDIA_HIDE_PAUSED, s.mediaHideWhenPaused)
             .putBoolean(KEY_CAR_MEDIA_ART, s.carMediaShowArt)
             .putBoolean(KEY_CAR_MEDIA_ARTIST, s.carMediaShowArtist)
+            .putBoolean(KEY_CAR_MEDIA_ALBUM, s.carMediaShowAlbum)
             .putBoolean(KEY_CAR_MEDIA_EXTRAS, s.carMediaShowExtras)
             .putBoolean(KEY_CAR_MEDIA_SEEK, s.carMediaSeekBar)
             .putInt(KEY_CAR_NOTIFS, s.carNotificationCount)
@@ -1020,6 +1027,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_FAV_LABELS = "fav_labels"
         const val KEY_MEDIA_ART = "media_art"
         const val KEY_MEDIA_ARTIST = "media_artist"
+        const val KEY_MEDIA_ALBUM = "media_album"
         const val KEY_MEDIA_SKIP = "media_skip"
         const val KEY_MEDIA_EXTRAS = "media_extras"
         const val KEY_MEDIA_SEEK = "media_seek"
@@ -1028,6 +1036,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_MEDIA_HIDE_PAUSED = "media_hide_paused"
         const val KEY_CAR_MEDIA_ART = "car_media_art"
         const val KEY_CAR_MEDIA_ARTIST = "car_media_artist"
+        const val KEY_CAR_MEDIA_ALBUM = "car_media_album"
         const val KEY_CAR_MEDIA_EXTRAS = "car_media_extras"
         const val KEY_CAR_MEDIA_SEEK = "car_media_seek"
         const val KEY_CAR_NOTIFS = "car_notifications"

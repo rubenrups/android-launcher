@@ -474,6 +474,7 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
     Group("Media player") {
         SwitchRow("Album art", settings.mediaShowArt) { v -> viewModel.update { it.copy(mediaShowArt = v) } }
         SwitchRow("Artist name", settings.mediaShowArtist) { v -> viewModel.update { it.copy(mediaShowArtist = v) } }
+        SwitchRow("Album / playlist", settings.mediaShowAlbum, subtitle = "When the player shares it") { v -> viewModel.update { it.copy(mediaShowAlbum = v) } }
         SwitchRow("Previous / next buttons", settings.mediaShowSkip) { v -> viewModel.update { it.copy(mediaShowSkip = v) } }
         SwitchRow(
             "The player's extra buttons",
@@ -1021,6 +1022,7 @@ private fun DashboardPage(
     Group("Media card") {
         SwitchRow("Album art", settings.carMediaShowArt) { v -> viewModel.update { it.copy(carMediaShowArt = v) } }
         SwitchRow("Artist name", settings.carMediaShowArtist) { v -> viewModel.update { it.copy(carMediaShowArtist = v) } }
+        SwitchRow("Album / playlist", settings.carMediaShowAlbum, subtitle = "When the player shares it") { v -> viewModel.update { it.copy(carMediaShowAlbum = v) } }
         SwitchRow("The player's extra buttons", settings.carMediaShowExtras, subtitle = "Like, shuffle and so on, when the app offers them") { v ->
             viewModel.update { it.copy(carMediaShowExtras = v) }
         }

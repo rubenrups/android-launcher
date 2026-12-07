@@ -173,6 +173,8 @@ class LauncherNotificationService : NotificationListenerService() {
             MediaState(
                 title = title,
                 artist = c.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
+                album = c.metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
+                playlist = c.queueTitle?.toString().orEmpty(),
                 isPlaying = c.playbackState?.state == PlaybackState.STATE_PLAYING,
                 controller = c,
                 customActions = c.playbackState?.customActions.orEmpty(),
