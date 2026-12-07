@@ -129,6 +129,7 @@ import com.rubenrups.launcher.data.appSections
 import com.rubenrups.launcher.data.VirtualApps
 import com.rubenrups.launcher.expandNotificationShade
 import com.rubenrups.launcher.notifications.MediaState
+import com.rubenrups.launcher.notifications.mediaContextLine
 import com.rubenrups.launcher.notifications.NotificationItem
 import com.rubenrups.launcher.notifications.NotificationStore
 import kotlinx.coroutines.delay
@@ -1770,6 +1771,17 @@ internal fun MediaCard(media: MediaState, settings: LauncherSettings, modifier: 
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                if (settings.mediaShowAlbum) {
+                    mediaContextLine(media.album, media.playlist)?.let {
+                        Text(
+                            it,
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = if (large) 15.sp else 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             // The compact card keeps its buttons on the same line; the large one gives them a row of their own below.

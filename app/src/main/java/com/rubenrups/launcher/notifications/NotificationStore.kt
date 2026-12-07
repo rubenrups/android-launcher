@@ -33,9 +33,25 @@ data class NavigationState(
     val maneuver: Bitmap? = null,
 )
 
+/** The optional album/playlist line of a media card: "Playlist · Album", either alone, or null when there is neither. */
+fun mediaContextLine(album: String, playlist: String): String? {
+    val a = album.trim()
+    val p = playlist.trim()
+    return when {
+        a.isEmpty() && p.isEmpty() -> null
+        p.isEmpty() || p.equals(a, ignoreCase = true) -> a
+        a.isEmpty() -> p
+        else -> "$p · $a"
+    }
+}
+
 data class MediaState(
     val title: String,
     val artist: String,
+    /** Album from the session metadata; empty when the player gives none. */
+    val album: String = "",
+    /** Queue title, which players that expose a playlist put here; empty otherwise. */
+    val playlist: String = "",
     val isPlaying: Boolean,
     val controller: MediaController,
     /** Extra buttons the player offers, e.g. Spotify's add-to-liked-songs plus/heart. */

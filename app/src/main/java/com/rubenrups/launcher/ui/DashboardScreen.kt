@@ -58,6 +58,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalView
 import com.rubenrups.launcher.notifications.MediaState
+import com.rubenrups.launcher.notifications.mediaContextLine
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -814,6 +815,11 @@ private fun CarMediaCard(media: MediaState?, settings: LauncherSettings) {
                 Text(media.title, color = Color.White, fontSize = if (half) 17.sp else 24.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (settings.carMediaShowArtist && media.artist.isNotBlank()) {
                     Text(media.artist, color = Color.White.copy(alpha = 0.75f), fontSize = if (half) 13.sp else 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (settings.carMediaShowAlbum) {
+                    mediaContextLine(media.album, media.playlist)?.let {
+                        Text(it, color = Color.White.copy(alpha = 0.75f), fontSize = if (half) 13.sp else 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
