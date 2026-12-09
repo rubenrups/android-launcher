@@ -34,6 +34,7 @@ class LauncherNotificationService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         NotificationStore.setConnected(true)
+        MediaDiagnostics.notificationSource = { runCatching { activeNotifications.toList() }.getOrDefault(emptyList()) }
         NotificationStore.dismisser = { key -> runCatching { cancelNotification(key) } }
         runCatching { sessionManager.addOnActiveSessionsChangedListener(sessionsListener, listenerComponent) }
         refreshMedia(activeSessions())
@@ -42,6 +43,7 @@ class LauncherNotificationService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         NotificationStore.setConnected(false)
+        MediaDiagnostics.notificationSource = null
         NotificationStore.dismisser = null
         runCatching { sessionManager.removeOnActiveSessionsChangedListener(sessionsListener) }
         controller?.unregisterCallback(controllerCallback)

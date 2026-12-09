@@ -89,7 +89,9 @@ import com.rubenrups.launcher.data.UpdateChecker
 import com.rubenrups.launcher.data.UpdateState
 import com.rubenrups.launcher.data.VirtualApps
 import com.rubenrups.launcher.data.WebSearchEngine
+import com.rubenrups.launcher.notifications.MediaDiagnostics
 import com.rubenrups.launcher.notifications.NotificationStore
+import androidx.compose.foundation.combinedClickable
 
 /** The settings categories, in the order they appear on the front page. */
 private enum class Page(val title: String, val icon: String) {
@@ -213,6 +215,8 @@ fun SettingsScreen(viewModel: LauncherViewModel, onClose: () -> Unit) {
 
     BackHandler(enabled = page != null) { pageName = "" }
 
+    var diagText by remember { mutableStateOf<String?>(null) }
+    diagText?.let { DiagDialog(it) { diagText = null } }
     Box(
         Modifier
             .fillMaxSize()
@@ -229,7 +233,7 @@ fun SettingsScreen(viewModel: LauncherViewModel, onClose: () -> Unit) {
                     .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 if (current == null) {
-                    Header("Settings", actionLabel = "Done", onAction = onClose)
+                    Header("Settings", actionLabel = "Done", onAction = onClose, onTitleLongClick = { diagText = MediaDiagnostics.collect(context) })
                     Spacer(Modifier.height(8.dp))
                     PickerSearchField(query) { query = it }
                     val hits = if (query.isBlank()) emptyList() else SearchIndex.filter { matchesQuery(query, it.title, it.keywords, it.page.title) }
@@ -1401,6 +1405,7 @@ private fun labelFor(key: String, apps: List<AppInfo>): String =
     GestureActions.builtInLabel(key) ?: apps.firstOrNull { it.key == key }?.label ?: "Nothing"
 
 /** Page title bar: an optional back chevron on the left, an optional action (Done) on the right. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Header(
     title: String,
@@ -1408,6 +1413,7 @@ private fun Header(
     onBack: () -> Unit = {},
     actionLabel: String? = null,
     onAction: () -> Unit = {},
+    onTitleLongClick: (() -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (backLabel != null) {
@@ -1418,7 +1424,11 @@ private fun Header(
                 modifier = Modifier.accessibleButton("Back", onClick = onBack).padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
             )
         }
-        Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
+        Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light,
+            modifier = Modifier.weight(1f).then(
+                if (onTitleLongClick != null) Modifier.combinedClickable(onClick = {}, onLongClick = onTitleLongClick) else Modifier,
+            ),
+        )
         if (actionLabel != null) {
             Text(actionLabel, color = Accent, fontSize = 16.sp, modifier = Modifier.clickable(onClick = onAction).padding(8.dp))
         }
@@ -1626,4 +1636,30 @@ private fun SearchExtrasGroup(viewModel: LauncherViewModel, settings: LauncherSe
         }
         Hint("Currency rates come from frankfurter.app (European Central Bank); only the amount and the two currency codes are sent.")
     }
+}
+
+/** SPIKE RUP-1167: on-screen dump with manual copy / share only; nothing is stored or sent anywhere. */
+@Composable
+private fun DiagDialog(text: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Media diagnostics") },
+        text = { Text(text, fontSize = 10.sp, modifier = Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = {
+            Row {
+                androidx.compose.material3.TextButton(onClick = {
+                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("media diagnostics", text))
+                }) { Text("Copy") }
+                androidx.compose.material3.TextButton(onClick = {
+                    context.startActivity(
+                        Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }) { Text("Share") }
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+    )
 }

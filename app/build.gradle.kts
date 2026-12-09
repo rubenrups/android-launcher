@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         // CI builds count upwards so each one is a valid update over the last.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "0.1.0"
+        versionName = "0.1.0-diag"
     }
 
     // Updates install over each other only when every build is signed with the same key, so CI signs with a
