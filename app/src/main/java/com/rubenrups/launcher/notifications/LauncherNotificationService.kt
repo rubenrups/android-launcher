@@ -174,7 +174,7 @@ class LauncherNotificationService : NotificationListenerService() {
                 title = title,
                 artist = c.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
                 album = c.metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
-                playlist = c.queueTitle?.toString().orEmpty(),
+                playlist = resolvePlaylist(contextTitleOf(c.metadata), c.queueTitle?.toString()),
                 isPlaying = c.playbackState?.state == PlaybackState.STATE_PLAYING,
                 controller = c,
                 customActions = c.playbackState?.customActions.orEmpty(),
@@ -193,3 +193,9 @@ class LauncherNotificationService : NotificationListenerService() {
         val NAVIGATION_PACKAGES = setOf("com.google.android.apps.maps", "com.waze")
     }
 }
+
+/** Player-agnostic: any String metadata key ending in ".extra.CONTEXT_TITLE" (Spotify's convention) names the playing context. */
+private fun contextTitleOf(metadata: MediaMetadata?): String? =
+    metadata?.keySet()?.firstNotNullOfOrNull { key ->
+        if (key.endsWith(".extra.CONTEXT_TITLE")) runCatching { metadata.getString(key) }.getOrNull()?.takeIf { it.isNotBlank() } else null
+    }
