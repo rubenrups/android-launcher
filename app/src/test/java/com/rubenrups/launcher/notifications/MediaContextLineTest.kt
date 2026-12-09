@@ -23,6 +23,21 @@ class MediaContextLineTest {
     fun sameNameIsNotRepeated() = assertEquals("Abbey Road", mediaContextLine("Abbey Road", "abbey road"))
 
     @Test
+    fun placeholderQueueLabelIsHiddenNextToAlbum() = assertEquals("Abbey Road", mediaContextLine("Abbey Road", "Play Queue"))
+
+    @Test
+    fun placeholderVariantsAreHidden() {
+        assertEquals("Abbey Road", mediaContextLine("Abbey Road", " play queue "))
+        assertEquals("Abbey Road", mediaContextLine("Abbey Road", "QUEUE"))
+    }
+
+    @Test
+    fun placeholderAloneHidesTheLine() = assertNull(mediaContextLine("", "Play Queue"))
+
+    @Test
+    fun realNamesContainingQueueStillShow() = assertEquals("Queue of Hits · Abbey Road", mediaContextLine("Abbey Road", "Queue of Hits"))
+
+    @Test
     fun togglesDefaultToOff() {
         val s = LauncherSettings()
         assertFalse(s.mediaShowAlbum)

@@ -33,10 +33,13 @@ data class NavigationState(
     val maneuver: Bitmap? = null,
 )
 
+/** Players expose a generic placeholder (e.g. "Play Queue") when the queue has no real name; that is noise, not a playlist. */
+fun isGenericQueueLabel(label: String): Boolean = label.trim().lowercase() in setOf("play queue", "queue")
+
 /** The optional album/playlist line of a media card: "Playlist · Album", either alone, or null when there is neither. */
 fun mediaContextLine(album: String, playlist: String): String? {
     val a = album.trim()
-    val p = playlist.trim()
+    val p = playlist.trim().takeUnless(::isGenericQueueLabel).orEmpty()
     return when {
         a.isEmpty() && p.isEmpty() -> null
         p.isEmpty() || p.equals(a, ignoreCase = true) -> a
