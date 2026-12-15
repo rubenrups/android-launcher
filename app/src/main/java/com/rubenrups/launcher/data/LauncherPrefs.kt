@@ -54,6 +54,7 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val RAIL = "agenda_rail"
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -66,6 +67,7 @@ object DashboardModules {
         SPEEDO to "Speedometer",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
+        RAIL to "Agenda rail",
         APPS to "Quick launch apps",
         RECENTS to "Recent apps",
         CALLS to "Call buttons",
@@ -357,6 +359,11 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The agenda rail card: next events as chips. Switched on in settings, which asks for the calendar permission. */
+    val carRailOn: Boolean = false,
+    val carRailCount: Int = AgendaRail.DEFAULT_COUNT,
+    /** Calendar ids to show; empty = every visible calendar. */
+    val carRailCalendars: Set<Long> = emptySet(),
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -662,6 +669,9 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carRailOn = prefs.getBoolean(KEY_CAR_RAIL_ON, false),
+        carRailCount = AgendaRail.clampCount(prefs.getInt(KEY_CAR_RAIL_COUNT, AgendaRail.DEFAULT_COUNT)),
+        carRailCalendars = AgendaRail.decodeCalendars(prefs.getString(KEY_CAR_RAIL_CALENDARS, null), SEPARATOR),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -849,6 +859,9 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putBoolean(KEY_CAR_RAIL_ON, s.carRailOn)
+            .putInt(KEY_CAR_RAIL_COUNT, AgendaRail.clampCount(s.carRailCount))
+            .putString(KEY_CAR_RAIL_CALENDARS, AgendaRail.encodeCalendars(s.carRailCalendars, SEPARATOR))
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1147,6 +1160,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_RAIL_ON = "car_rail_on"
+        const val KEY_CAR_RAIL_COUNT = "car_rail_count"
+        const val KEY_CAR_RAIL_CALENDARS = "car_rail_calendars"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"

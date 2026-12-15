@@ -16,6 +16,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import com.rubenrups.launcher.data.AgendaEvent
 import com.rubenrups.launcher.data.CalendarReader
+import com.rubenrups.launcher.data.RailEvent
 import com.rubenrups.launcher.data.HourlyPoint
 import com.rubenrups.launcher.data.NextEvent
 import com.rubenrups.launcher.data.WeatherClient
@@ -46,6 +47,23 @@ fun rememberAgenda(enabled: Boolean, count: Int, includeAllDay: Boolean): List<A
         while (enabled) {
             value = withContext(Dispatchers.IO) { CalendarReader.upcoming(context, count, includeAllDay) }
             delay(5 * 60_000L)
+        }
+    }
+    return events
+}
+
+/**
+ * The agenda rail's events (the rest of today, unfiltered), re-read every minute so the current event and the
+ * "free rest of day" state stay right. Empty when off or no permission.
+ */
+@Composable
+fun rememberRailEvents(enabled: Boolean): List<RailEvent> {
+    val context = LocalContext.current
+    val events by produceState<List<RailEvent>>(emptyList(), enabled) {
+        value = emptyList()
+        while (enabled) {
+            value = withContext(Dispatchers.IO) { CalendarReader.restOfToday(context) }
+            delay(60_000L)
         }
     }
     return events

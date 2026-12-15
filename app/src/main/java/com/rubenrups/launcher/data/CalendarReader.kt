@@ -111,5 +111,64 @@ object CalendarReader {
         return events
     }
 
+    /** The calendars shown in the phone's calendar app (the visible ones), for the rail's filter. Blocking query. */
+    fun visibleCalendars(context: Context): List<CalendarInfo> {
+        if (!hasPermission(context)) return emptyList()
+        val list = ArrayList<CalendarInfo>()
+        runCatching {
+            context.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.ACCOUNT_NAME),
+                "${CalendarContract.Calendars.VISIBLE} = 1", null, "${CalendarContract.Calendars.CALENDAR_DISPLAY_NAME} ASC",
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1)?.takeIf { it.isNotBlank() } ?: c.getString(2).orEmpty()
+                    list.add(CalendarInfo(c.getLong(0), name.ifBlank { "Calendar ${c.getLong(0)}" }))
+                }
+            }
+        }
+        return list
+    }
+
+    /**
+     * Timed events from now to the end of today (local time) from the visible calendars, soonest first, for the rail.
+     * All-day events are left out (they are not a time to glance at). On-device only. Blocking query.
+     */
+    fun restOfToday(context: Context, now: Long = System.currentTimeMillis()): List<RailEvent> {
+        if (!hasPermission(context)) return emptyList()
+        val endOfDay = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .also {
+                ContentUris.appendId(it, now)
+                ContentUris.appendId(it, endOfDay)
+            }
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.CALENDAR_ID,
+        )
+        val events = ArrayList<RailEvent>()
+        runCatching {
+            context.contentResolver.query(
+                uri, projection, "${CalendarContract.Instances.VISIBLE} = 1", null, "${CalendarContract.Instances.BEGIN} ASC",
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.getInt(3) == 1 || c.getLong(2) <= now) continue
+                    events.add(RailEvent(c.getString(0).orEmpty(), c.getLong(1), c.getLong(2), c.getLong(4), c.getLong(5)))
+                }
+            }
+        }
+        return events
+    }
+
     private const val DAY_MS = 24 * 60 * 60 * 1000L
 }

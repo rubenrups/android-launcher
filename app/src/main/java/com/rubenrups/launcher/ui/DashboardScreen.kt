@@ -26,6 +26,7 @@ import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.AgendaRail
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -37,6 +38,8 @@ import android.content.Intent
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -176,6 +179,8 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            // Switched on in settings (which asks for the calendar permission); hidden again if the permission is revoked.
+            DashboardModules.RAIL -> settings.carRailOn && CalendarReader.hasPermission(context)
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
@@ -209,6 +214,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.RAIL -> AgendaRailCard(settings)
             else -> Unit
         }
     }
@@ -312,6 +318,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
+    DashboardModules.RAIL -> "DASHBOARD" to "Agenda rail card"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
     DashboardModules.CALLS -> "DASHBOARD" to "Call buttons"
@@ -1265,6 +1272,97 @@ private fun SpeedometerCard(settings: LauncherSettings) {
                 color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 15.sp,
                 modifier = Modifier.padding(top = 8.dp),
             )
+        }
+    }
+}
+
+/**
+ * A strip of the next few events today as chips (start time + a two-word title), read from the calendar on the phone.
+ * The event that is running pulses gently (only while the launcher is on screen); with nothing left it says the rest
+ * of the day is free. Tap a chip to open the event.
+ */
+@Composable
+private fun AgendaRailCard(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val all = rememberRailEvents(true)
+    val format = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
+    // A clock that ticks each minute, so a chip becomes "current" (and drops off) even when the data is not re-read.
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(30_000L)
+            value = System.currentTimeMillis()
+        }
+    }
+    val state = AgendaRail.state(all, now, settings.carRailCount, settings.carRailCalendars)
+
+    // The pulse stops with the screen: no animation while the launcher is paused or the screen is off.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumed = true
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) resumed = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val pulse = if (resumed && state.chips.any { AgendaRail.isCurrent(it, now) }) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "railPulse")
+        transition.animateFloat(
+            initialValue = 0.35f, targetValue = 1f, label = "railPulseAlpha",
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+        ).value
+    } else 1f
+    val accent = Accent
+
+    Card {
+        Text("📅 Next up", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        if (state.free) {
+            Text(
+                "Free rest of day",
+                color = Color.White.copy(alpha = 0.75f), fontSize = if (half) 20.sp else 30.sp, fontWeight = FontWeight.Light,
+                modifier = Modifier.padding(vertical = if (half) 8.dp else 12.dp),
+            )
+        } else {
+            // Full width: the chips share the row. Half width: they scroll sideways instead of being squeezed.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .let { if (half) it.horizontalScroll(rememberScrollState()) else it },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                state.chips.forEach { event ->
+                    val current = AgendaRail.isCurrent(event, now)
+                    Column(
+                        Modifier
+                            .let { if (half) it.width(112.dp) else it.weight(1f) }
+                            .background(if (current) accent.copy(alpha = 0.16f * pulse) else Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+                            .border(
+                                if (current) 2.dp else 0.dp,
+                                if (current) accent.copy(alpha = pulse) else Color.Transparent,
+                                RoundedCornerShape(14.dp),
+                            )
+                            .clickable { runCatching { context.startActivity(CalendarReader.viewIntent(event.eventId, event.begin, event.end).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                            .padding(horizontal = 12.dp, vertical = if (half) 8.dp else 12.dp),
+                    ) {
+                        Text(
+                            format.format(java.util.Date(event.begin)),
+                            color = if (current) accent else Color.White, fontSize = if (half) 20.sp else 28.sp,
+                            fontWeight = FontWeight.Medium, maxLines = 1,
+                        )
+                        Text(
+                            AgendaRail.shortTitle(event.title),
+                            color = Color.White.copy(alpha = 0.8f), fontSize = if (half) 13.sp else 18.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }
