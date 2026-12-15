@@ -15,7 +15,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,9 @@ import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.OnThisDay
+import com.rubenrups.launcher.data.OnThisDayItem
+import com.rubenrups.launcher.data.OnThisDayStore
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -176,6 +181,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            DashboardModules.ONTHISDAY -> settings.carOtdOn
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
@@ -209,6 +215,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.ONTHISDAY -> OnThisDayCard(settings)
             else -> Unit
         }
     }
@@ -311,6 +318,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.ONTHISDAY -> "DASHBOARD" to "On this day card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1265,6 +1273,74 @@ private fun SpeedometerCard(settings: LauncherSettings) {
                 color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 15.sp,
                 modifier = Modifier.padding(top = 8.dp),
             )
+        }
+    }
+}
+
+/**
+ * A slow history ticker: one "On this day in <year>: ..." bite at a time, swapped every 30-60 seconds with a soft
+ * cross-fade. The day's feed is fetched once and cached; offline it shows the last cached day. Rotation only runs while
+ * the launcher is resumed, so a dimmed or off screen costs nothing. Styling follows the theme (accent, font).
+ */
+@Composable
+private fun OnThisDayCard(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    var items by remember { mutableStateOf<List<OnThisDayItem>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var index by remember { mutableStateOf(0) }
+    var resumed by remember { mutableStateOf(true) }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> resumed = true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> resumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // Re-checked on every resume: after midnight the cache is stale and the new day is fetched (once).
+    LaunchedEffect(resumed) {
+        if (!resumed) return@LaunchedEffect
+        val fetched = withContext(Dispatchers.IO) { OnThisDayStore.items(context) }
+        if (fetched != items) {
+            items = fetched
+            index = OnThisDay.startIndex(OnThisDay.today(), fetched.size)
+        }
+        loaded = true
+    }
+    LaunchedEffect(resumed, items, settings.carOtdSeconds) {
+        if (!resumed || items.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(OnThisDay.clampSeconds(settings.carOtdSeconds) * 1000L)
+            index = OnThisDay.next(index, items.size)
+        }
+    }
+
+    val item = items.getOrNull(index)
+    Card {
+        Text("📜 On this day", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        if (item == null) {
+            Text(
+                if (loaded) "No history bites yet. Connect once to load today" else "Loading…",
+                color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 15.sp else 18.sp,
+                modifier = Modifier.padding(vertical = 10.dp),
+            )
+        } else {
+            androidx.compose.animation.Crossfade(targetState = item, animationSpec = androidx.compose.animation.core.tween(1200), label = "otd") { shown ->
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Text(
+                        shown.line,
+                        color = Color.White.copy(alpha = 0.9f), fontSize = if (half) 18.sp else 30.sp,
+                        lineHeight = if (half) 24.sp else 40.sp, maxLines = if (half) 7 else 5, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
         }
     }
 }

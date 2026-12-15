@@ -54,6 +54,7 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val ONTHISDAY = "onthisday"
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -64,6 +65,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
+        ONTHISDAY to "On this day ticker",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
         APPS to "Quick launch apps",
@@ -357,6 +359,9 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The "On this day" ticker card: switched on in settings; [carOtdSeconds] is how long each bite stays (30-60). */
+    val carOtdOn: Boolean = false,
+    val carOtdSeconds: Int = OnThisDay.DEFAULT_SECONDS,
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -662,6 +667,8 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carOtdOn = prefs.getBoolean(KEY_CAR_OTD_ON, false),
+        carOtdSeconds = OnThisDay.clampSeconds(prefs.getInt(KEY_CAR_OTD_SECONDS, OnThisDay.DEFAULT_SECONDS)),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -849,6 +856,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putBoolean(KEY_CAR_OTD_ON, s.carOtdOn)
+            .putInt(KEY_CAR_OTD_SECONDS, OnThisDay.clampSeconds(s.carOtdSeconds))
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1147,6 +1156,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_OTD_ON = "car_otd_on"
+        const val KEY_CAR_OTD_SECONDS = "car_otd_seconds"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"

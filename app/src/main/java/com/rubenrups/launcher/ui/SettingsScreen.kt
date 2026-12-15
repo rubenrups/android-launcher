@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
+import com.rubenrups.launcher.data.OnThisDay
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.AppsSource
@@ -935,6 +936,24 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch for the "On this day" ticker card, and how long each history bite stays. */
+@Composable
+private fun OnThisDayCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("On this day card") {
+        SwitchRow(
+            "Show a history ticker",
+            settings.carOtdOn,
+            subtitle = "One \"On this day in ...\" bite at a time, from Wikipedia. Fetched once a day; offline shows the last day it loaded",
+        ) { v -> viewModel.update { it.copy(carOtdOn = v) } }
+        if (settings.carOtdOn) {
+            SliderRow(
+                "Seconds per bite", "${settings.carOtdSeconds} s",
+                settings.carOtdSeconds.toFloat(), OnThisDay.SECONDS_RANGE.first.toFloat()..OnThisDay.SECONDS_RANGE.last.toFloat(),
+            ) { v -> viewModel.update { it.copy(carOtdSeconds = OnThisDay.clampSeconds(v.roundToInt())) } }
+        }
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1047,6 +1066,7 @@ private fun DashboardPage(
     CarAutomationGroups(viewModel, settings)
     ParkedCardGroup(viewModel, settings)
     SpeedometerCardGroup(viewModel, settings)
+    OnThisDayCardGroup(viewModel, settings)
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
