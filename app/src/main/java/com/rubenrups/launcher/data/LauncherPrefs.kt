@@ -53,6 +53,7 @@ object DashboardModules {
     const val NOTIFICATIONS = "notifications"
     const val PARKED = "parked"
     const val AGENDA = "agenda"
+    const val SPEEDO = "speedometer"
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -62,6 +63,7 @@ object DashboardModules {
         VOLUME to "Volume",
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
+        SPEEDO to "Speedometer",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
         APPS to "Quick launch apps",
@@ -349,6 +351,12 @@ data class LauncherSettings(
     /** The parked-car card: remember where the car was left. [parkedSpot] is the saved spot; the drive itself is in [LastFixStore]. */
     val carParkedOn: Boolean = false,
     val parkedSpot: GeoFix? = null,
+    /** The speedometer card (GPS speed only): switched on in settings, which asks for the location permission. */
+    val carSpeedoOn: Boolean = false,
+    val carSpeedoMph: Boolean = false,
+    val carSpeedoGauge: Boolean = true,
+    /** Top of the arc gauge's scale, in the chosen unit. */
+    val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -650,6 +658,10 @@ class LauncherPrefs(context: Context) {
         carModeWasOpen = prefs.getBoolean(KEY_CAR_WAS_OPEN, false),
         carParkedOn = prefs.getBoolean(KEY_CAR_PARKED_ON, false),
         parkedSpot = GeoFix.decode(prefs.getString(KEY_PARKED_SPOT, null)),
+        carSpeedoOn = prefs.getBoolean(KEY_CAR_SPEEDO_ON, false),
+        carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
+        carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
+        carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -833,6 +845,10 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_WAS_OPEN, s.carModeWasOpen)
             .putBoolean(KEY_CAR_PARKED_ON, s.carParkedOn)
             .putString(KEY_PARKED_SPOT, s.parkedSpot?.encode())
+            .putBoolean(KEY_CAR_SPEEDO_ON, s.carSpeedoOn)
+            .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
+            .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
+            .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1127,6 +1143,10 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_WAS_OPEN = "car_mode_was_open"
         const val KEY_CAR_PARKED_ON = "car_parked_on"
         const val KEY_PARKED_SPOT = "parked_spot"
+        const val KEY_CAR_SPEEDO_ON = "car_speedo_on"
+        const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
+        const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
+        const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"

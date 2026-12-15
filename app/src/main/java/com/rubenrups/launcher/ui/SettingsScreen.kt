@@ -69,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
+import com.rubenrups.launcher.data.SpeedUnit
+import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.AppsSource
 import com.rubenrups.launcher.data.ContextProfile
 import com.rubenrups.launcher.data.Diagnostics
@@ -895,6 +897,44 @@ private fun ParkedCardGroup(viewModel: LauncherViewModel, settings: LauncherSett
     }
 }
 
+/** Switch for the speedometer card: asks for fine location (GPS speed) when it is switched on, plus unit and gauge. */
+@Composable
+private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.update { it.copy(carSpeedoOn = true) }
+    }
+    Group("Speedometer card") {
+        SwitchRow(
+            "Show a speedometer",
+            settings.carSpeedoOn,
+            subtitle = "Your speed from the GPS, with top speed and average. No maps or internet needed",
+        ) { on ->
+            when {
+                !on -> viewModel.update { it.copy(carSpeedoOn = false) }
+                context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ->
+                    viewModel.update { it.copy(carSpeedoOn = true) }
+                else -> ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+        }
+        if (settings.carSpeedoOn) {
+            SwitchRow("Miles per hour", settings.carSpeedoMph, subtitle = "Instead of km/h") { v -> viewModel.update { it.copy(carSpeedoMph = v) } }
+            SwitchRow("Arc gauge", settings.carSpeedoGauge) { v -> viewModel.update { it.copy(carSpeedoGauge = v) } }
+            if (settings.carSpeedoGauge) {
+                SliderRow(
+                    "Top of the scale", "${settings.carSpeedoMax} ${SpeedUnit.label(settings.carSpeedoMph)}",
+                    settings.carSpeedoMax.toFloat(), SpeedoGauge.MAX_RANGE.first.toFloat()..SpeedoGauge.MAX_RANGE.last.toFloat(),
+                ) { v -> viewModel.update { it.copy(carSpeedoMax = (v / 10f).roundToInt() * 10) } }
+            }
+        }
+        Hint(
+            "Needs precise location (\"while using the app\"). The GPS is only read while car mode is open, and switches " +
+                "itself off after two minutes standing still; it wakes up when you move or come back to the launcher. " +
+                "Top speed and average start over each time that happens."
+        )
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1006,6 +1046,7 @@ private fun DashboardPage(
     }
     CarAutomationGroups(viewModel, settings)
     ParkedCardGroup(viewModel, settings)
+    SpeedometerCardGroup(viewModel, settings)
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->

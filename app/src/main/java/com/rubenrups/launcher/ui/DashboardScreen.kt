@@ -26,6 +26,10 @@ import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.SpeedSession
+import com.rubenrups.launcher.data.SpeedUnit
+import com.rubenrups.launcher.data.SpeedoGauge
+import com.rubenrups.launcher.data.StillTimer
 import com.rubenrups.launcher.data.LauncherSettings
 import com.rubenrups.launcher.data.Destination
 import com.rubenrups.launcher.data.HourlyPoint
@@ -171,6 +175,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.RECENTS -> settings.topAppKeys(settings.carRecentsSource).isNotEmpty()
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
+            DashboardModules.SPEEDO -> settings.carSpeedoOn
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
@@ -203,6 +208,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.STATS -> StatTiles(battery, weather, nextEvent?.text)
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
+            DashboardModules.SPEEDO -> SpeedometerCard(settings)
             else -> Unit
         }
     }
@@ -304,6 +310,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.MEDIA -> "DASHBOARD" to "Media card"
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
+    DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1149,6 +1156,115 @@ private fun NotificationsCard(items: List<NotificationItem>, connected: Boolean,
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Speed from the GPS only (no maps, no internet): the big number, an optional arc gauge and a small line with the
+ * session's top speed and average. The GPS is read only while this is on screen with the app in the foreground; it
+ * is switched off after two minutes standing still and comes back on movement or when the launcher is reopened.
+ */
+@Composable
+private fun SpeedometerCard(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val mph = settings.carSpeedoMph
+    var permitted by remember { mutableStateOf(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    var resumed by remember { mutableStateOf(true) }
+    var asleep by remember { mutableStateOf(false) }
+    var session by remember { mutableStateOf(SpeedSession()) }
+    var still by remember { mutableStateOf(StillTimer()) }
+
+    // Foreground only, and look at the permission again when we come back (it can be revoked in system settings).
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    resumed = true
+                    asleep = false
+                    still = StillTimer()
+                    permitted = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> resumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val active = permitted && resumed && !asleep
+    TrackLocation(
+        enabled = active,
+        minDistanceM = 0f,
+        intervalMs = 1_000L,
+        providers = listOf(android.location.LocationManager.GPS_PROVIDER),
+        // The session only lives as long as the updates do.
+        onStop = { session = SpeedSession(); still = StillTimer() },
+    ) { location ->
+        val speed = if (location.hasSpeed()) location.speed else 0f
+        session = session.with(speed)
+        still = still.onFix(speed, System.currentTimeMillis())
+        if (still.shouldPause(System.currentTimeMillis())) asleep = true
+    }
+    // Asleep: a significant-motion sensor (when the phone has one) wakes the GPS up again.
+    DisposableEffect(asleep) {
+        val sensors = context.getSystemService(android.hardware.SensorManager::class.java)
+        val motion = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION)
+        val listener = object : android.hardware.TriggerEventListener() {
+            override fun onTrigger(event: android.hardware.TriggerEvent?) {
+                still = StillTimer()
+                asleep = false
+            }
+        }
+        if (asleep && sensors != null && motion != null) runCatching { sensors.requestTriggerSensor(listener, motion) }
+        onDispose { if (sensors != null && motion != null) runCatching { sensors.cancelTriggerSensor(listener, motion) } }
+    }
+
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        permitted = granted
+    }
+    val accent = Accent
+    val unit = SpeedUnit.label(mph)
+    Card {
+        Text("🚗 Speed", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        if (!permitted) {
+            Text(
+                "＋ Allow precise location to show your speed",
+                color = accent, fontSize = if (half) 15.sp else 18.sp,
+                modifier = Modifier.clickable { ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }.padding(vertical = 10.dp),
+            )
+        } else {
+            val speed = if (asleep) 0f else session.speedMs
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
+                Text(
+                    SpeedUnit.display(speed, mph).toString(),
+                    color = Color.White, fontSize = if (half) 64.sp else 120.sp, fontWeight = FontWeight.Light, maxLines = 1,
+                )
+                Text(unit, color = Color.White.copy(alpha = 0.7f), fontSize = if (half) 14.sp else 24.sp, modifier = Modifier.padding(start = 8.dp, bottom = if (half) 12.dp else 22.dp))
+            }
+            if (settings.carSpeedoGauge) {
+                val fraction = SpeedoGauge.fraction(speed, mph, settings.carSpeedoMax)
+                Canvas(Modifier.fillMaxWidth().height(if (half) 8.dp else 14.dp).padding(top = 2.dp)) {
+                    val stroke = size.height
+                    val cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    val y = size.height / 2f
+                    drawLine(Color.White.copy(alpha = 0.15f), androidx.compose.ui.geometry.Offset(stroke / 2f, y), androidx.compose.ui.geometry.Offset(size.width - stroke / 2f, y), strokeWidth = stroke, cap = cap)
+                    if (fraction > 0f) {
+                        val end = stroke / 2f + (size.width - stroke) * fraction
+                        drawLine(accent, androidx.compose.ui.geometry.Offset(stroke / 2f, y), androidx.compose.ui.geometry.Offset(end, y), strokeWidth = stroke, cap = cap)
+                    }
+                }
+            }
+            Text(
+                if (asleep) "Paused while standing still" else if (session.hasData) {
+                    "Top ${SpeedUnit.display(session.topMs, mph)} · Avg ${SpeedUnit.display(session.averageMs, mph)} $unit"
+                } else "Waiting for GPS…",
+                color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 15.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
