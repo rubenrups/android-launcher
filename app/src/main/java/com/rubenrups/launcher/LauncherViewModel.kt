@@ -31,6 +31,7 @@ import com.rubenrups.launcher.data.MindfulRule
 import com.rubenrups.launcher.data.opensOnDayOf
 import com.rubenrups.launcher.notifications.NotificationStore
 import com.rubenrups.launcher.data.GestureSet
+import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.carLayout
 import com.rubenrups.launcher.data.gestureSet
 import com.rubenrups.launcher.data.withCarLayout
@@ -341,6 +342,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             s.copy(profiles = s.profiles.map { if (it.id == active.id) it.copy(gestures = transform(own)) else it })
         } else {
             s.withGestures(transform(s.gestureSet()))
+        }
+    }
+
+    /** Sets where the road-warning strip sits and moves it next to the navigation card in the layout you can see. */
+    fun setRoadWarningBelow(below: Boolean) {
+        update { it.copy(carWarnBelow = below) }
+        editCarLayout { c ->
+            c.copy(order = com.rubenrups.launcher.notifications.RoadWarning.place(c.order, DashboardModules.WARNING, DashboardModules.NAVIGATION, below))
         }
     }
 

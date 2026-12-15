@@ -27,6 +27,7 @@ import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.SpeedSession
+import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.StillTimer
@@ -37,6 +38,7 @@ import android.content.Intent
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -169,13 +171,17 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val currentSettings by rememberUpdatedState(settings)
 
     // The cards that currently have something to show, in the chosen order.
-    val visible = settings.dashboardOrder.filter { key ->
+    // A layout saved before the warning card existed (profiles keep their own) still gets it, above navigation.
+    val warning = if (settings.carWarnOn && DashboardModules.NAVIGATION !in settings.dashboardHidden) RoadWarning.latest(notifications, settings.carWarnKeywords) else null
+    val visible = DashboardModules.reconcileOrder(settings.dashboardOrder).filter { key ->
         key !in settings.dashboardHidden && when (key) {
             DashboardModules.WEATHER -> hours.isNotEmpty()
             DashboardModules.RECENTS -> settings.topAppKeys(settings.carRecentsSource).isNotEmpty()
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            // Only while Maps has a warning up; with navigation hidden (e.g. the desk profile) it never shows.
+            DashboardModules.WARNING -> warning != null
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
@@ -209,6 +215,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
             else -> Unit
         }
     }
@@ -311,6 +318,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1266,5 +1274,39 @@ private fun SpeedometerCard(settings: LauncherSettings) {
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+}
+
+/**
+ * The latest Google Maps road warning as one big line in an amber (red for something on the road) strip. Tapping opens
+ * Maps. It silently appears and goes away with the notification; it makes no sound or vibration of its own.
+ */
+@Composable
+private fun RoadWarningCard(item: NotificationItem) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val tone = if (RoadWarning.isSevere(item)) Color(0xFFFF5252) else Color(0xFFFFB300)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(tone.copy(alpha = 0.18f), CardShape)
+            .border(2.dp, tone, CardShape)
+            .clickable {
+                val opened = item.contentIntent?.sendAllowingLaunch(context) == true
+                if (!opened) {
+                    context.packageManager.getLaunchIntentForPackage(item.packageName)?.let {
+                        runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+            }
+            .padding(horizontal = if (half) 12.dp else 16.dp, vertical = if (half) 12.dp else 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("⚠", color = tone, fontSize = if (half) 26.sp else 40.sp, modifier = Modifier.padding(end = 12.dp))
+        Text(
+            RoadWarning.line(item),
+            color = Color.White, fontSize = if (half) 18.sp else 30.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
     }
 }

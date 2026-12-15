@@ -54,6 +54,19 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val WARNING = "roadwarning"
+
+    /**
+     * A saved order made valid: unknown keys dropped, new cards added. The road-warning card, new to a layout saved
+     * before it existed, goes above navigation (its default place); the other new cards go at the end.
+     */
+    fun reconcileOrder(saved: List<String>): List<String> {
+        val keys = all.map { it.first }
+        val known = saved.filter { it in keys }.distinct()
+        val withNew = known + keys.filter { it !in known && it != WARNING }
+        return if (WARNING in known) withNew
+        else com.rubenrups.launcher.notifications.RoadWarning.place(withNew + WARNING, WARNING, NAVIGATION, below = false)
+    }
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -61,6 +74,7 @@ object DashboardModules {
         GLUCOSE to "Glucose",
         MEDIA to "Media player",
         VOLUME to "Volume",
+        WARNING to "Road warning",
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
@@ -357,6 +371,10 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The road-warning strip (Maps incidents): on/off, below the navigation card instead of above, and the editable keywords. */
+    val carWarnOn: Boolean = true,
+    val carWarnBelow: Boolean = false,
+    val carWarnKeywords: String = "",
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -608,7 +626,7 @@ class LauncherPrefs(context: Context) {
         dashboardHalf = prefs.getString(KEY_DASH_HALF, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
         dashboardHidden = prefs.getString(KEY_DASH_HIDDEN, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
         dashboardOrder = prefs.getString(KEY_DASH_ORDER, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }
-            .let { saved -> saved.filter { k -> DashboardModules.all.any { it.first == k } } + DashboardModules.all.map { it.first }.filter { it !in saved } },
+            .let(DashboardModules::reconcileOrder),
         keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
         carAutoScrollTop = prefs.getBoolean(KEY_CAR_AUTO_SCROLL, false),
         carAutoScrollSeconds = prefs.getInt(KEY_CAR_AUTO_SCROLL_SECONDS, 15).coerceIn(3, 120),
@@ -662,6 +680,9 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carWarnOn = prefs.getBoolean(KEY_CAR_WARN_ON, true),
+        carWarnBelow = prefs.getBoolean(KEY_CAR_WARN_BELOW, false),
+        carWarnKeywords = prefs.getString(KEY_CAR_WARN_KEYWORDS, "").orEmpty(),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -849,6 +870,9 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putBoolean(KEY_CAR_WARN_ON, s.carWarnOn)
+            .putBoolean(KEY_CAR_WARN_BELOW, s.carWarnBelow)
+            .putString(KEY_CAR_WARN_KEYWORDS, s.carWarnKeywords)
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1147,6 +1171,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_WARN_ON = "car_warn_on"
+        const val KEY_CAR_WARN_BELOW = "car_warn_below"
+        const val KEY_CAR_WARN_KEYWORDS = "car_warn_keywords"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"
