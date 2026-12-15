@@ -25,15 +25,15 @@ internal fun hasLocationPermission(context: Context): Boolean =
  * location permission) and hands every fix to [onFix]. Does nothing when [enabled] is false or permission is missing.
  */
 @Composable
-internal fun TrackLocation(enabled: Boolean, minDistanceM: Float = 10f, intervalMs: Long = 20_000L, onStop: () -> Unit = {}, onFix: (Location) -> Unit) {
+internal fun TrackLocation(enabled: Boolean, minDistanceM: Float = 10f, intervalMs: Long = 20_000L, onStop: () -> Unit = {}, providers: List<String> = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER), onFix: (Location) -> Unit) {
     val context = LocalContext.current
     val current by rememberUpdatedState(onFix)
     val stopped by rememberUpdatedState(onStop)
-    DisposableEffect(enabled) {
+    DisposableEffect(enabled, providers) {
         val manager = context.getSystemService(LocationManager::class.java)
         val listener = LocationListener { location -> current(location) }
         if (enabled && manager != null && hasLocationPermission(context)) {
-            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).forEach { provider ->
+            providers.forEach { provider ->
                 runCatching {
                     if (manager.isProviderEnabled(provider)) {
                         manager.requestLocationUpdates(provider, intervalMs, minDistanceM, listener, Looper.getMainLooper())
