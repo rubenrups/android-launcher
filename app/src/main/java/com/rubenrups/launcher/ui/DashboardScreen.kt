@@ -26,6 +26,7 @@ import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.ReplyChips
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -180,6 +181,8 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
             DashboardModules.NOTIFICATIONS -> notifications.isNotEmpty() || !listenerConnected
+            // Same: only when there is a chat to answer, or access still has to be granted.
+            DashboardModules.REPLY_CHIPS -> !listenerConnected || latestChat(notifications, settings, context.packageName) != null
             else -> true
         }
     }
@@ -209,6 +212,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.REPLY_CHIPS -> ReplyChipsCard(latestChat(notifications, settings, context.packageName), listenerConnected, settings, openSettingsFor(key))
             else -> Unit
         }
     }
@@ -311,6 +315,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.REPLY_CHIPS -> "DASHBOARD" to "Quick replies card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1268,3 +1273,71 @@ private fun SpeedometerCard(settings: LauncherSettings) {
         }
     }
 }
+
+/** The newest message from one of the chosen chat apps, never from the launcher itself. */
+private fun latestChat(items: List<NotificationItem>, settings: LauncherSettings, ownPackage: String): NotificationItem? =
+    ReplyChips.latest(items, settings.carReplyPackages, ownPackage, { it.packageName }, { it.postTime })
+
+/**
+ * The latest chat message, big, with canned-reply chips underneath. A chip answers through the notification's own
+ * direct-reply action; a conversation without one shows the message only. The message can be masked until tapped.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ReplyChipsCard(chat: NotificationItem?, connected: Boolean, settings: LauncherSettings, onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val accent = Accent
+    // Per conversation message: a new message is masked again, and the "sent" note belongs to the message it answered.
+    val identity = chat?.let { it.key to it.postTime }
+    var revealed by remember(identity) { mutableStateOf(false) }
+    var status by remember(identity) { mutableStateOf<String?>(null) }
+    val masked = settings.carReplyMask && !revealed
+    Card {
+        Text("💬 ${chat?.let { appLabelOf(context, it.packageName) } ?: "Quick replies"}", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        if (chat == null) {
+            Text(
+                if (connected) "No new messages" else "Turn on notification access →",
+                color = if (connected) Color.White.copy(alpha = 0.6f) else accent,
+                fontSize = 18.sp,
+                modifier = Modifier.then(if (connected) Modifier else Modifier.clickable(onClick = onOpenSettings)).padding(vertical = 10.dp),
+            )
+            return@Card
+        }
+        Column(Modifier.fillMaxWidth().clickable { if (masked) revealed = true else openNotification(context, chat) }.padding(top = 4.dp, bottom = 8.dp)) {
+            if (chat.title.isNotBlank()) {
+                Text(chat.title, color = Color.White, fontSize = if (half) 18.sp else 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                if (masked) "Message hidden · tap to show" else chat.text,
+                color = Color.White.copy(alpha = if (masked) 0.5f else 0.9f),
+                fontSize = if (half) 16.sp else 24.sp,
+                maxLines = if (half) 3 else 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val reply = chat.reply
+        if (reply != null) {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                settings.carReplyChips.forEach { text ->
+                    Text(
+                        text,
+                        color = Color.Black, fontSize = if (half) 18.sp else 24.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        modifier = Modifier
+                            .background(accent, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .clickable { status = if (reply.send(context, text)) "Sent “$text”" else "Couldn’t send: reply no longer available" }
+                            .padding(horizontal = if (half) 16.dp else 24.dp, vertical = if (half) 10.dp else 16.dp),
+                    )
+                }
+            }
+            status?.let { Text(it, color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 15.sp, modifier = Modifier.padding(top = 8.dp)) }
+        }
+    }
+}
+
+private fun appLabelOf(context: android.content.Context, packageName: String): String =
+    runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(packageName, 0)).toString() }.getOrDefault(packageName)

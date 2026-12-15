@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
+import com.rubenrups.launcher.data.ReplyChips
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.AppsSource
@@ -935,6 +936,34 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** The quick-replies card: which chat apps to watch, the canned texts, and the hide-until-tapped switch. */
+@Composable
+private fun ReplyChipsCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    // Edited as text; the saved lists are the cleaned-up version, so keep what is being typed locally.
+    var packages by remember { mutableStateOf(settings.carReplyPackages.joinToString(", ")) }
+    var chips by remember { mutableStateOf(settings.carReplyChips.joinToString(", ")) }
+    Group("Quick replies card") {
+        Text("Chat apps (package names, comma separated)", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Field(packages, ReplyChips.DEFAULT_PACKAGES.joinToString(", ")) { v ->
+            packages = v
+            viewModel.update { it.copy(carReplyPackages = ReplyChips.normalizePackages(ReplyChips.parse(v))) }
+        }
+        Text("Reply chips (2 to ${ReplyChips.MAX_REPLIES}, comma separated)", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Field(chips, ReplyChips.DEFAULT_REPLIES.joinToString(", ")) { v ->
+            chips = v
+            viewModel.update { it.copy(carReplyChips = ReplyChips.normalizeReplies(ReplyChips.parse(v))) }
+        }
+        SwitchRow("Hide the message until tapped", settings.carReplyMask, subtitle = "Shows \"Message hidden\" on the card, so passengers do not read it") { v ->
+            viewModel.update { it.copy(carReplyMask = v) }
+        }
+        Hint(
+            "Shows the latest message from these apps with big reply buttons. A button answers through the notification's " +
+                "own reply action, so it only appears when the app offers one. Uses the existing notification access. " +
+                "Defaults: Discord and Telegram; OK, brb, on my way. Switch the card off from its hold menu."
+        )
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1047,6 +1076,7 @@ private fun DashboardPage(
     CarAutomationGroups(viewModel, settings)
     ParkedCardGroup(viewModel, settings)
     SpeedometerCardGroup(viewModel, settings)
+    ReplyChipsCardGroup(viewModel, settings)
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->

@@ -54,6 +54,7 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val REPLY_CHIPS = "reply_chips"
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -64,6 +65,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
+        REPLY_CHIPS to "Quick replies",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
         APPS to "Quick launch apps",
@@ -357,6 +359,10 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The quick-replies card: chat apps it watches, the canned texts, and whether the message hides until tapped. */
+    val carReplyPackages: List<String> = ReplyChips.DEFAULT_PACKAGES,
+    val carReplyChips: List<String> = ReplyChips.DEFAULT_REPLIES,
+    val carReplyMask: Boolean = false,
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -662,6 +668,9 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carReplyPackages = ReplyChips.normalizePackages(prefs.getString(KEY_CAR_REPLY_PKGS, "").orEmpty().split(SEPARATOR)),
+        carReplyChips = ReplyChips.normalizeReplies(prefs.getString(KEY_CAR_REPLY_CHIPS, "").orEmpty().split(SEPARATOR)),
+        carReplyMask = prefs.getBoolean(KEY_CAR_REPLY_MASK, false),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -849,6 +858,9 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putString(KEY_CAR_REPLY_PKGS, ReplyChips.normalizePackages(s.carReplyPackages).joinToString(SEPARATOR))
+            .putString(KEY_CAR_REPLY_CHIPS, ReplyChips.normalizeReplies(s.carReplyChips).joinToString(SEPARATOR))
+            .putBoolean(KEY_CAR_REPLY_MASK, s.carReplyMask)
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1147,6 +1159,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_REPLY_PKGS = "car_reply_packages"
+        const val KEY_CAR_REPLY_CHIPS = "car_reply_chips"
+        const val KEY_CAR_REPLY_MASK = "car_reply_mask"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"
