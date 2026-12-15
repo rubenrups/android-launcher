@@ -26,6 +26,9 @@ import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.RainOutlook
+import com.rubenrups.launcher.data.RainRadarClient
+import com.rubenrups.launcher.data.RainStep
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -45,6 +48,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloat
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.rememberUpdatedState
@@ -176,6 +182,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            DashboardModules.RAIN -> settings.carRainOn
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
@@ -209,6 +216,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.RAIN -> RainRadarCard(settings)
             else -> Unit
         }
     }
@@ -311,6 +319,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.RAIN -> "DASHBOARD" to "Rain radar card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1264,6 +1273,110 @@ private fun SpeedometerCard(settings: LauncherSettings) {
                 } else "Waiting for GPS…",
                 color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 15.sp,
                 modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/** Where to look for rain: the newest position when fine location is already granted, else the pinned place. */
+private fun rainPlace(context: android.content.Context, pin: String): Pair<Double, Double>? {
+    if (context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        val manager = context.getSystemService(android.location.LocationManager::class.java)
+        val fix = listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.PASSIVE_PROVIDER)
+            .mapNotNull { runCatching { manager?.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }
+        if (fix != null) return fix.latitude to fix.longitude
+        com.rubenrups.launcher.data.LastFixStore.recent(context, 6 * 60 * 60_000L)?.let { return it.lat to it.lng }
+    }
+    return if (pin.isBlank()) null else runCatching { RainRadarClient.resolve(pin) }.getOrNull()
+}
+
+/**
+ * When the next shower reaches you: a big "dry ~35 min" line and the next hour as blobs. Polls Buienradar every five
+ * minutes, only while the launcher is in the foreground. Tints blue and pulses when rain is under ten minutes away;
+ * when the feed fails the last strip stays, greyed, with a stale marker.
+ */
+@Composable
+private fun RainRadarCard(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    var steps by remember { mutableStateOf<List<RainStep>>(emptyList()) }
+    var fetchedAt by remember { mutableStateOf(0L) }
+    var failed by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val pin = settings.carRainPin
+    LaunchedEffect(pin, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                val fresh = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { rainPlace(context, pin)?.let { (lat, lon) -> RainRadarClient.fetch(lat, lon) } }.getOrNull()
+                }
+                now = System.currentTimeMillis()
+                if (fresh != null) {
+                    steps = fresh
+                    fetchedAt = now
+                    failed = false
+                } else failed = true
+                kotlinx.coroutines.delay(RainOutlook.POLL_MS)
+            }
+        }
+    }
+    // Tick the age every minute so "stale" and the countdown stay honest between polls.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { kotlinx.coroutines.delay(60_000L); now = System.currentTimeMillis() }
+        }
+    }
+
+    val age = if (fetchedAt == 0L) 0L else now - fetchedAt
+    val stale = steps.isNotEmpty() && (failed || age > RainOutlook.STALE_MS)
+    // Steps are counted from the fetch; skip the ones already gone by.
+    val remaining = steps.filter { it.offsetMin + com.rubenrups.launcher.data.RainText.STEP_MIN > age / 60_000L }.map { it.copy(offsetMin = (it.offsetMin - (age / 60_000L).toInt()).coerceAtLeast(0)) }
+    val outlook = RainOutlook.of(remaining)
+    val soon = !stale && RainOutlook.imminent(outlook)
+    val pulse = if (soon) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "rain").animateFloat(
+            0.55f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "rainPulse",
+        ).value
+    } else 1f
+    val blue = Color(0xFF4FA3FF)
+    val tone = if (stale) Color.White.copy(alpha = 0.35f) else if (soon) blue else Color.White
+    Card(Modifier.background(if (soon) blue.copy(alpha = 0.12f * pulse) else Color.Transparent, CardShape)) {
+        Text("🌧️ Rain", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        if (steps.isEmpty()) {
+            Text(
+                if (failed) "No rain data right now" else if (pin.isBlank() && context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) "Pin a place in the rain card settings" else "Loading…",
+                color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 15.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp),
+            )
+        } else {
+            Text(
+                RainOutlook.headline(outlook),
+                color = tone.copy(alpha = tone.alpha * pulse), fontSize = if (half) 30.sp else 56.sp, fontWeight = FontWeight.Light, maxLines = 2,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            val strip = RainOutlook.strip(remaining)
+            Canvas(Modifier.fillMaxWidth().height(if (half) 28.dp else 44.dp).padding(top = 6.dp)) {
+                val slot = size.width / strip.size.coerceAtLeast(1)
+                strip.forEachIndexed { i, step ->
+                    val frac = RainOutlook.blob(step)
+                    val radius = slot * 0.36f * (if (step.wet) 0.6f + 0.4f * frac else 0.3f)
+                    val h = size.height * (if (step.wet) frac else 0.12f)
+                    val color = if (stale) Color.White.copy(alpha = 0.25f) else if (step.wet) blue else Color.White.copy(alpha = 0.18f)
+                    drawRoundRect(
+                        color,
+                        androidx.compose.ui.geometry.Offset(i * slot + (slot - radius * 2) / 2f, size.height - h),
+                        androidx.compose.ui.geometry.Size(radius * 2, h),
+                        androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                    )
+                }
+            }
+            Text(
+                if (stale) RainOutlook.staleText(age.coerceAtLeast(60_000L)) else "next hour · buienradar.nl",
+                color = Color.White.copy(alpha = if (stale) 0.5f else 0.45f), fontSize = if (half) 11.sp else 13.sp,
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
     }
