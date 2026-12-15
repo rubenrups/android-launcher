@@ -65,6 +65,9 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     // Applies src/main/baseline-prof.txt on phones that did not install from Google Play (our updates come from a file).
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // Radio card: stream playback only (player + media session/notification), nothing else from Media3.
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-session:1.5.1")
 
     testImplementation("junit:junit:4.13.2")
 }

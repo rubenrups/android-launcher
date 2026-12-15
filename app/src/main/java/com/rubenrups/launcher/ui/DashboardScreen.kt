@@ -26,6 +26,7 @@ import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.RadioPresets
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -176,6 +177,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            DashboardModules.RADIO -> settings.carRadioOn
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
@@ -209,6 +211,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.RADIO -> RadioCard(settings)
             else -> Unit
         }
     }
@@ -311,6 +314,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.RADIO -> "DASHBOARD" to "Radio card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1266,5 +1270,157 @@ private fun SpeedometerCard(settings: LauncherSettings) {
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+}
+
+/**
+ * Up to four big preset tiles that play a pinned public radio stream. The player lives in [com.rubenrups.launcher.RadioService]
+ * (so the radio keeps playing with the screen off); this card only talks to its media session while it is on screen,
+ * and lets go of it when the launcher is stopped. Tap a tile to play, tap the playing tile to stop; one stream at a time.
+ */
+@Composable
+private fun RadioCard(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val accent = Accent
+    val presets = settings.carRadioPresets
+    var controller by remember { mutableStateOf<androidx.media3.session.MediaController?>(null) }
+    var active by remember { mutableStateOf<Int?>(null) }
+    var nowTitle by remember { mutableStateOf<CharSequence?>(null) }
+    var nowArtist by remember { mutableStateOf<CharSequence?>(null) }
+    var failed by remember { mutableStateOf<Int?>(null) }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        var future: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
+        var listening: androidx.media3.session.MediaController? = null
+        fun sync(player: androidx.media3.common.Player) {
+            val index = player.currentMediaItem?.mediaId?.removePrefix("radio-")?.toIntOrNull()
+            val playing = player.playWhenReady && player.playbackState != androidx.media3.common.Player.STATE_IDLE &&
+                player.playbackState != androidx.media3.common.Player.STATE_ENDED
+            active = if (playing) index else null
+            nowTitle = player.mediaMetadata.title
+            nowArtist = player.mediaMetadata.artist
+        }
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) = sync(player)
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                failed = listening?.currentMediaItem?.mediaId?.removePrefix("radio-")?.toIntOrNull()
+            }
+        }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> if (future == null) {
+                    val token = androidx.media3.session.SessionToken(context, android.content.ComponentName(context, com.rubenrups.launcher.RadioService::class.java))
+                    val f = androidx.media3.session.MediaController.Builder(context, token).buildAsync()
+                    future = f
+                    f.addListener({
+                        val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+                        c.addListener(listener)
+                        listening = c
+                        controller = c
+                        sync(c)
+                    }, androidx.core.content.ContextCompat.getMainExecutor(context))
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    listening?.removeListener(listener)
+                    future?.let { androidx.media3.session.MediaController.releaseFuture(it) }
+                    future = null
+                    listening = null
+                    controller = null
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            listening?.removeListener(listener)
+            future?.let { androidx.media3.session.MediaController.releaseFuture(it) }
+            controller = null
+        }
+    }
+
+    // The media notification needs this on Android 13+; playing works without it, so a refusal is not an error.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    var asked by remember { mutableStateOf(false) }
+
+    fun tap(index: Int) {
+        val c = controller ?: return
+        failed = null
+        val target = RadioPresets.tapTarget(active, index)
+        if (target == null) {
+            c.stop()
+            c.clearMediaItems()
+            return
+        }
+        val preset = presets.getOrNull(target)?.takeIf { it.playable } ?: return
+        if (Build.VERSION.SDK_INT >= 33 && !asked &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            asked = true
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val label = RadioPresets.displayLabel(preset, target)
+        // Replacing the item is what stops the previous stream: the one player only ever holds one.
+        c.setMediaItem(
+            androidx.media3.common.MediaItem.Builder()
+                .setMediaId("radio-$target")
+                .setUri(preset.url.trim())
+                .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(label).build())
+                .build(),
+        )
+        c.prepare()
+        c.play()
+    }
+
+    Card {
+        Text("📻 Radio", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        val shown = presets.withIndex().filter { (_, p) -> p.playable || p.label.isNotBlank() }
+        val tileHeight = if (half) 64.dp else 96.dp
+        shown.chunked(2).forEach { rowTiles ->
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowTiles.forEach { (index, preset) ->
+                    val on = active == index
+                    val label = RadioPresets.displayLabel(preset, index)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(tileHeight)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (on) accent else Color.White.copy(alpha = 0.1f))
+                            .clickable(enabled = preset.playable) { tap(index) }
+                            .semantics { contentDescription = if (on) "$label, playing. Tap to stop" else "$label. Tap to play" }
+                            .padding(10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (on) "■" else "▶", color = if (on) Color.Black else Color.White.copy(alpha = 0.7f), fontSize = if (half) 14.sp else 20.sp)
+                            Text(
+                                label,
+                                color = if (on) Color.Black else Color.White,
+                                fontSize = if (half) 16.sp else 24.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                // An odd tile out keeps its width, not the whole row.
+                if (rowTiles.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        val activePreset = active?.let { presets.getOrNull(it) }
+        val line = when {
+            failed != null -> "Can't play ${presets.getOrNull(failed!!)?.let { RadioPresets.displayLabel(it, failed!!) } ?: "this stream"}"
+            activePreset != null -> RadioPresets.nowPlaying(nowTitle, nowArtist, RadioPresets.displayLabel(activePreset, active!!))
+            else -> "Tap a station to listen"
+        }
+        Text(
+            line,
+            color = Color.White.copy(alpha = if (activePreset != null) 0.9f else 0.6f),
+            fontSize = if (half) 14.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }

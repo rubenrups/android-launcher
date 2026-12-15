@@ -54,6 +54,7 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val RADIO = "radio"
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -64,6 +65,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
+        RADIO to "Radio presets",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
         APPS to "Quick launch apps",
@@ -357,6 +359,9 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The radio card: big preset tiles that play a pinned public stream. */
+    val carRadioOn: Boolean = false,
+    val carRadioPresets: List<RadioPreset> = RadioPresets.defaults,
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -662,6 +667,13 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carRadioOn = prefs.getBoolean(KEY_CAR_RADIO_ON, false),
+        carRadioPresets = RadioPresets.normalize(List(RadioPresets.COUNT) { i ->
+            RadioPreset(
+                prefs.getString(KEY_CAR_RADIO_LABEL + i, RadioPresets.defaults[i].label).orEmpty(),
+                prefs.getString(KEY_CAR_RADIO_URL + i, RadioPresets.defaults[i].url).orEmpty(),
+            )
+        }),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -849,6 +861,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putBoolean(KEY_CAR_RADIO_ON, s.carRadioOn)
+            .also { e -> RadioPresets.normalize(s.carRadioPresets).forEachIndexed { i, p -> e.putString(KEY_CAR_RADIO_LABEL + i, p.label).putString(KEY_CAR_RADIO_URL + i, p.url) } }
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1147,6 +1161,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_RADIO_ON = "car_radio_on"
+        const val KEY_CAR_RADIO_LABEL = "car_radio_label_"
+        const val KEY_CAR_RADIO_URL = "car_radio_url_"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"
