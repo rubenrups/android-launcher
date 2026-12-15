@@ -72,6 +72,29 @@ object WeatherClient {
         return points
     }
 
+    private val spotCache = HashMap<String, Pair<Long, PlaceWeather>>()
+
+    /** Current weather at a place (Open-Meteo, no key), cached per place for [CACHE_MS]. City names are geocoded once. */
+    @Synchronized
+    fun fetchAt(place: ArrivalPlace, fahrenheit: Boolean): PlaceWeather? {
+        val (lat, lon) = when (place) {
+            is ArrivalPlace.Coords -> place.lat to place.lon
+            is ArrivalPlace.City -> (places[place.name] ?: geocode(place.name)?.also { places[place.name] = it } ?: return null).let { it.lat to it.lon }
+        }
+        // Rounded to ~1 km so a few metres of drift reuse the cached answer.
+        val key = "%.2f,%.2f|%b".format(java.util.Locale.ROOT, lat, lon, fahrenheit)
+        spotCache[key]?.let { (time, w) -> if (System.currentTimeMillis() - time < CACHE_MS) return w }
+        val unit = if (fahrenheit) "fahrenheit" else "celsius"
+        val current = JSONObject(
+            get("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&temperature_unit=$unit")
+        ).getJSONObject("current")
+        val w = PlaceWeather(current.getDouble("temperature_2m"), current.getInt("weather_code"))
+        spotCache[key] = System.currentTimeMillis() to w
+        return w
+    }
+
+    fun iconFor(code: Int): String = emoji(code)
+
     private fun geocode(city: String): Place? {
         val results = JSONObject(
             get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + Uri.encode(city))

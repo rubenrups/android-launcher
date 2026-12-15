@@ -15,6 +15,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -26,6 +29,10 @@ import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.ArrivalPlace
+import com.rubenrups.launcher.data.ArrivalForecast
+import com.rubenrups.launcher.data.ArrivalWeather
+import com.rubenrups.launcher.data.WeatherClient
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -176,6 +183,8 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            // Only while a route is active, and only when there is a destination to look up.
+            DashboardModules.ARRIVAL -> ArrivalWeather.visible(settings.carArrivalOn, navigation != null, ArrivalPlace.parse(settings.carArrivalDestination))
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
             // Empty and connected: nothing to show, so the card stays out of the way.
@@ -209,6 +218,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(settings)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.ARRIVAL -> ArrivalWeatherCard(settings)
             else -> Unit
         }
     }
@@ -311,6 +321,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.ARRIVAL -> "DASHBOARD" to "Arrival weather card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1268,3 +1279,74 @@ private fun SpeedometerCard(settings: LauncherSettings) {
         }
     }
 }
+
+/**
+ * The weather where the route ends, next to how much warmer or colder it is than here. Polled at most every 15 minutes
+ * and only while the launcher is in the foreground (so not while the screen is dimmed or off). "Here" is the last known
+ * position when precise location is already allowed (no extra prompt), else the home place from settings.
+ */
+@Composable
+private fun ArrivalWeatherCard(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val destination = ArrivalPlace.parse(settings.carArrivalDestination)
+    val fahrenheit = settings.weatherFahrenheit
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var forecast by remember(destination, settings.carArrivalHome, fahrenheit) { mutableStateOf<ArrivalForecast?>(null) }
+    LaunchedEffect(destination, settings.carArrivalHome, fahrenheit) {
+        if (destination == null) return@LaunchedEffect
+        var lastFetch: Long? = null
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                if (ArrivalWeather.shouldPoll(lastFetch, System.currentTimeMillis())) {
+                    val fresh = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val there = WeatherClient.fetchAt(destination, fahrenheit) ?: return@runCatching null
+                            val fix = if (context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) lastKnownPlace(context) else null
+                            val here = ArrivalWeather.origin(fix, settings.carArrivalHome)?.let { WeatherClient.fetchAt(it, fahrenheit) }
+                            ArrivalForecast(there, here)
+                        }.getOrNull()
+                    }
+                    if (fresh != null) {
+                        forecast = fresh
+                        lastFetch = System.currentTimeMillis()
+                    }
+                }
+                delay(60_000L)
+            }
+        }
+    }
+    Card {
+        Text("🏁 At your destination", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        val f = forecast
+        if (f == null) {
+            Text("Looking up the forecast…", color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 14.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp))
+        } else {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Text(WeatherClient.iconFor(f.destination.code), fontSize = if (half) 44.sp else 80.sp)
+                Text(
+                    "${f.destination.temp.roundToInt()}°",
+                    color = Color.White, fontSize = if (half) 56.sp else 104.sp, fontWeight = FontWeight.Light, maxLines = 1,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+                f.deltaText?.let {
+                    Text(it, color = Accent, fontSize = if (half) 22.sp else 40.sp, modifier = Modifier.padding(start = 16.dp, top = if (half) 8.dp else 16.dp))
+                }
+            }
+            Text(
+                if (f.here != null) "versus here" else "Set a home place to compare",
+                color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 15.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+/** The newest fix the system already has; reading it does not start the GPS. */
+private fun lastKnownPlace(context: android.content.Context): ArrivalPlace.Coords? = runCatching {
+    val manager = context.getSystemService(android.location.LocationManager::class.java)
+    listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)
+        .mapNotNull { manager.getLastKnownLocation(it) }
+        .maxByOrNull { it.time }
+        ?.let { ArrivalPlace.Coords(it.latitude, it.longitude) }
+}.getOrNull()

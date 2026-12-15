@@ -935,6 +935,27 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch and places for the arrival-weather card. No permission of its own. */
+@Composable
+private fun ArrivalWeatherCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("Arrival weather card") {
+        SwitchRow(
+            "Forecast at your destination",
+            settings.carArrivalOn,
+            subtitle = "While a route is active: temperature, sky and how much warmer or colder than here",
+        ) { v -> viewModel.update { it.copy(carArrivalOn = v) } }
+        if (settings.carArrivalOn) {
+            Field(settings.carArrivalDestination, "Default destination: city or lat,lon") { v -> viewModel.update { it.copy(carArrivalDestination = v) } }
+            Field(settings.carArrivalHome, "Home place (city or lat,lon)") { v -> viewModel.update { it.copy(carArrivalHome = v) } }
+        }
+        Hint(
+            "Maps and Waze do not share the destination in their notification, so the default destination above is used. " +
+                "Your position is only used when precise location is already allowed (for example by the speedometer); " +
+                "otherwise the home place is the comparison. Weather comes from open-meteo.com, refreshed at most every 15 minutes."
+        )
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1047,6 +1068,7 @@ private fun DashboardPage(
     CarAutomationGroups(viewModel, settings)
     ParkedCardGroup(viewModel, settings)
     SpeedometerCardGroup(viewModel, settings)
+    ArrivalWeatherCardGroup(viewModel, settings)
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
