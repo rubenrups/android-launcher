@@ -1047,6 +1047,13 @@ private fun DashboardPage(
     CarAutomationGroups(viewModel, settings)
     ParkedCardGroup(viewModel, settings)
     SpeedometerCardGroup(viewModel, settings)
+    Group("Skip card") {
+        SwitchRow(
+            "Show skip buttons",
+            settings.carSkipOn,
+            subtitle = "Big back 15 s, forward 30 s and next track for podcasts and audiobooks. Buttons the player doesn't support are dimmed",
+        ) { v -> viewModel.update { it.copy(carSkipOn = v) } }
+    }
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->

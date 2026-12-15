@@ -69,6 +69,8 @@ data class MediaState(
     val customActions: List<PlaybackState.CustomAction> = emptyList(),
     /** Album art or thumbnail, when the player supplies a bitmap. */
     val art: Bitmap? = null,
+    /** PlaybackState.getActions() bitmask: what the player says it can do right now. */
+    val actions: Long = 0L,
 )
 
 /**
