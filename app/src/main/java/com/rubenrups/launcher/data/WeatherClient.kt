@@ -72,6 +72,28 @@ object WeatherClient {
         return points
     }
 
+    private var tempKey: String? = null
+    private var tempTime = 0L
+    private var tempCache: Double? = null
+
+    /**
+     * Current outside temperature in °C at a position (null lat/lon: the geocoded [city]). Cached for
+     * 10 minutes, coordinates rounded to ~1 km so small GPS differences share the cache.
+     */
+    @Synchronized
+    fun fetchCelsius(city: String, lat: Double?, lon: Double?): Double? {
+        val place = if (lat != null && lon != null) Place(lat, lon)
+        else places[city] ?: geocode(city)?.also { places[city] = it } ?: return null
+        val key = "%.2f,%.2f".format(java.util.Locale.US, place.lat, place.lon)
+        if (key == tempKey && System.currentTimeMillis() - tempTime < TEMP_CACHE_MS) return tempCache
+        val body = get("https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m")
+        val celsius = DefrostEstimate.parseTemperatureC(body) ?: return null
+        tempKey = key
+        tempTime = System.currentTimeMillis()
+        tempCache = celsius
+        return celsius
+    }
+
     private fun geocode(city: String): Place? {
         val results = JSONObject(
             get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + Uri.encode(city))
@@ -105,6 +127,7 @@ object WeatherClient {
         }
     }
 
+    private const val TEMP_CACHE_MS = 10 * 60 * 1000L
     private const val CACHE_MS = 30 * 60 * 1000L
     private const val TIMEOUT_MS = 8_000
 }
