@@ -48,6 +48,8 @@ class LauncherNotificationService : NotificationListenerService() {
         controller = null
         NotificationStore.setMedia(null)
         NotificationStore.setNavigation(null)
+        etaTracker.reset()
+        NotificationStore.setEta(null)
         NotificationStore.setNotifications(emptyList())
     }
 
@@ -57,12 +59,30 @@ class LauncherNotificationService : NotificationListenerService() {
     private fun refreshNotifications() {
         val active = runCatching { activeNotifications }.getOrNull().orEmpty()
         NotificationStore.setNavigation(active.firstNotNullOfOrNull { it.toNavigation() })
+        publishEta(active)
         NotificationStore.setNotifications(
             active
                 .filter { it.packageName != packageName && !it.isOngoing && !it.isGroupSummary() && !it.isTransport() }
                 .mapNotNull { it.toItem() }
                 .sortedByDescending { it.postTime }
         )
+    }
+
+    private val etaTracker = EtaTracker()
+
+    /** ETA strip data: only from the ongoing Google Maps notification; null (strip hidden) if nothing is parseable. */
+    private fun publishEta(active: List<StatusBarNotification>) {
+        val maps = active.firstOrNull { it.packageName == MAPS_PACKAGE && it.isOngoing }
+        val eta = maps?.let {
+            val extras = it.notification.extras
+            NavEtaParser.parse(
+                extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+                extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty(),
+            )
+        }
+        if (maps == null) etaTracker.reset()
+        NotificationStore.setEta(etaTracker.track(eta))
     }
 
     /** Navigation apps keep one ongoing notification with the next instruction while a route is active. */

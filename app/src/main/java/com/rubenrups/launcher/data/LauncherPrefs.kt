@@ -67,6 +67,7 @@ object DashboardModules {
         return if (WARNING in known) withNew
         else com.rubenrups.launcher.notifications.RoadWarning.place(withNew + WARNING, WARNING, NAVIGATION, below = false)
     }
+    const val ETA = "eta_strip"
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -78,6 +79,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
+        ETA to "Arrival strip",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
         APPS to "Quick launch apps",
