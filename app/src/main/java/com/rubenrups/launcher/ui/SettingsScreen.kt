@@ -82,6 +82,7 @@ import com.rubenrups.launcher.data.withGestures
 import com.rubenrups.launcher.data.DrawerSort
 import com.rubenrups.launcher.data.AppInfo
 import com.rubenrups.launcher.data.CalendarReader
+import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.GestureActions
 import com.rubenrups.launcher.data.HeaderItems
@@ -1115,6 +1116,26 @@ private fun DashboardPage(
             ChoiceRow("Show: $label", selected = settings.carRecentsSource == key) { viewModel.update { it.copy(carRecentsSource = key) } }
         }
         Hint("Most used counts apps opened from the launcher. The card itself is switched on or off in the list below.")
+    }
+    // One block per car-mode card, generated from the card list, so a new card gets its display options automatically.
+    Group("Card display") {
+        DashboardModules.all.forEach { (key, label) ->
+            Text(label, color = Accent, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp))
+            SwitchRow("Show card title", CardDisplay.titleShown(key, settings.dashboardTitleHidden)) { v ->
+                viewModel.setDashboardCardTitleShown(key, v)
+            }
+            if (CardDisplay.hasEmptyState(key)) {
+                SwitchRow(
+                    "Hide card when empty",
+                    CardDisplay.hideWhenEmpty(key, settings.dashboardEmptyFlipped),
+                    subtitle = "The card takes no space while it has nothing to show",
+                ) { v -> viewModel.setDashboardCardHideWhenEmpty(key, v) }
+            }
+        }
+        Hint(
+            "Applies to the car-mode profile you are editing. Hide card when empty is listed for cards that have an empty state; " +
+                "weather, recent apps, parked car, speedometer and road warning already hide themselves until they have something to show."
+        )
     }
     Group("Cards, in order") {
         val order = settings.dashboardOrder
