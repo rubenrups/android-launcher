@@ -177,6 +177,10 @@ data class LauncherSettings(
     val drawerSort: String = DrawerSort.A_Z,
     val drawerFolderSort: String = DrawerSort.A_Z,
     val drawerFoldersPosition: String = DrawerSort.FOLDERS_TOP,
+    /** Drawer folders open as a popup (true) or expand inline in the list layout (false). */
+    val drawerFolderPopup: Boolean = true,
+    /** With inline folders: every folder starts expanded when the drawer opens. */
+    val drawerInlineAlwaysOpen: Boolean = false,
     /** Remember which app you pick for each search and show those first (see [SearchLearning]). */
     val learnSearches: Boolean = true,
     val searchPicks: Map<String, Map<String, Int>> = emptyMap(),
@@ -605,6 +609,8 @@ class LauncherPrefs(context: Context) {
         carVolumeMute = prefs.getBoolean(KEY_CAR_VOLUME_MUTE, true),
         carVolumeRing = prefs.getBoolean(KEY_CAR_VOLUME_RING, false),
         folderPopupOnHome = prefs.getBoolean(KEY_FOLDER_POPUP, true),
+        drawerFolderPopup = prefs.getBoolean(KEY_DRAWER_FOLDER_POPUP, true),
+        drawerInlineAlwaysOpen = prefs.getBoolean(KEY_DRAWER_INLINE_ALWAYS_OPEN, false),
         swipeLeftApp = prefs.getString(KEY_SWIPE_LEFT, "").orEmpty(),
         swipeRightApp = prefs.getString(KEY_SWIPE_RIGHT, "").orEmpty(),
         doubleTapAction = prefs.getString(KEY_DOUBLE_TAP, "").orEmpty(),
@@ -796,6 +802,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_VOLUME_MUTE, s.carVolumeMute)
             .putBoolean(KEY_CAR_VOLUME_RING, s.carVolumeRing)
             .putBoolean(KEY_FOLDER_POPUP, s.folderPopupOnHome)
+            .putBoolean(KEY_DRAWER_FOLDER_POPUP, s.drawerFolderPopup)
+            .putBoolean(KEY_DRAWER_INLINE_ALWAYS_OPEN, s.drawerInlineAlwaysOpen)
             .putString(KEY_SWIPE_LEFT, s.swipeLeftApp)
             .putString(KEY_SWIPE_RIGHT, s.swipeRightApp)
             .putString(KEY_DOUBLE_TAP, s.doubleTapAction)
@@ -1081,6 +1089,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_MEDIA_SEEK = "car_media_seek"
         const val KEY_CAR_NOTIFS = "car_notifications"
         const val KEY_FOLDER_POPUP = "folder_popup_on_home"
+        const val KEY_DRAWER_FOLDER_POPUP = "drawer_folder_popup"
+        const val KEY_DRAWER_INLINE_ALWAYS_OPEN = "drawer_inline_always_open"
         const val KEY_SWIPE_LEFT = "swipe_left_app"
         const val KEY_SWIPE_RIGHT = "swipe_right_app"
         const val KEY_DOUBLE_TAP = "double_tap_action"

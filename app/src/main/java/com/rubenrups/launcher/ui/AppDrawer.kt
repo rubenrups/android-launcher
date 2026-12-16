@@ -121,6 +121,11 @@ fun AppDrawer(
     val keyboard = LocalSoftwareKeyboardController.current
     var newFolder by remember { mutableStateOf(false) }
     var pickerFolderId by remember { mutableStateOf<String?>(null) }
+    // Inline folders (list layout only): keys the user tapped this session. With "always open" every
+    // folder starts expanded, so a tap there means "collapsed" instead; the set is the flip from the default.
+    var toggledKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val alwaysOpen = !settings.drawerFolderPopup && settings.drawerInlineAlwaysOpen
+    fun isExpanded(key: String) = (key in toggledKeys) != alwaysOpen
 
     // Search button / swipe-down-to-search: open with the field focused and the keyboard up.
     LaunchedEffect(focusSearch) {
@@ -167,6 +172,12 @@ fun AppDrawer(
     // In the grid layout one list item is a whole row of icons.
     val grid = settings.drawerLayout == "grid"
     val perRow = if (grid) settings.drawerGridColumns else 1
+    // The grid has no row to expand into, so it keeps the popup whatever the setting says.
+    val inlineFolders = !grid && !settings.drawerFolderPopup && query.isBlank()
+
+    /** Extra list rows an expanded folder adds below itself (its apps, or one 'empty' row). */
+    fun childRows(entry: Entry): Int =
+        if (inlineFolders && entry is FolderEntry && isExpanded(entry.key)) maxOf(entry.apps.size, 1) else 0
 
     fun jumpTo(letter: Char) {
         activeLetter = letter
@@ -181,7 +192,9 @@ fun AppDrawer(
             val appIndex = entries.indexOfFirst {
                 (mixed || it is AppEntry) && it.letter != '#' && (if (reversed) it.letter <= letter else it.letter >= letter)
             }
-            (if (appIndex >= 0) appIndex else entries.lastIndex) / perRow + headerRows
+            val target = if (appIndex >= 0) appIndex else entries.lastIndex
+            // Expanded folders above the target push it further down the list.
+            target / perRow + headerRows + entries.take(maxOf(target, 0)).sumOf { childRows(it) }
         }
         if (index >= 0) scope.launch { listState.scrollToItem(index) }
     }
@@ -235,6 +248,10 @@ fun AppDrawer(
                                 viewModel = viewModel,
                                 tile = grid,
                                 settings = settings,
+                                inline = inlineFolders,
+                                onToggle = {
+                                    toggledKeys = if (entry.key in toggledKeys) toggledKeys - entry.key else toggledKeys + entry.key
+                                },
                             )
                         }
                     }
@@ -246,7 +263,25 @@ fun AppDrawer(
                             }
                         }
                     } else {
-                        items(entries, key = { it.key }) { entry -> entryContent(entry) }
+                        entries.forEach { entry ->
+                            item(key = entry.key) { entryContent(entry) }
+                            if (entry is FolderEntry && inlineFolders && isExpanded(entry.key)) {
+                                if (entry.apps.isEmpty()) {
+                                    item(key = "empty-${entry.key}") {
+                                        Text(
+                                            "This folder is empty.",
+                                            color = Color.White.copy(alpha = 0.55f),
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.padding(start = 52.dp, top = 8.dp, bottom = 8.dp),
+                                        )
+                                    }
+                                } else {
+                                    items(entry.apps, key = { "child-${entry.key}-${it.key}" }) { app ->
+                                        FolderChildRow(app, app.key in favouriteKeys, settings, 36.dp, 56.dp, viewModel)
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (query.isNotBlank() && settings.webSearch != WebSearchEngine.OFF) {
                         item(key = "web-search") { WebSearchRow(query) { viewModel.webSearch(query) } }
@@ -474,6 +509,8 @@ private fun FolderRow(
     viewModel: LauncherViewModel,
     tile: Boolean = false,
     settings: LauncherSettings? = null,
+    inline: Boolean = false,
+    onToggle: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
@@ -497,7 +534,7 @@ private fun FolderRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .pressable(
-                    onClick = { open = true },
+                    onClick = { if (inline) onToggle() else open = true },
                     onLongClick = { menuOpen = true },
                 )
                 .padding(horizontal = 24.dp, vertical = 10.dp),
