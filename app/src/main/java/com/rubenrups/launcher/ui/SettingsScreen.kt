@@ -70,6 +70,7 @@ import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
 import com.rubenrups.launcher.data.SpeedUnit
+import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.AppsSource
 import com.rubenrups.launcher.data.ContextProfile
@@ -935,6 +936,29 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** The road-warning strip: on/off, above or below navigation, and the keywords that decide what counts as a warning. */
+@Composable
+private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("Road warning card") {
+        SwitchRow(
+            "Show Maps road warnings",
+            settings.carWarnOn,
+            subtitle = "A highlighted strip while Google Maps has an incident, object or police warning up. Uses notification access",
+        ) { v -> viewModel.update { it.copy(carWarnOn = v) } }
+        if (settings.carWarnOn) {
+            ChoiceRow("Above the navigation card", !settings.carWarnBelow) { viewModel.setRoadWarningBelow(false) }
+            ChoiceRow("Below the navigation card", settings.carWarnBelow) { viewModel.setRoadWarningBelow(true) }
+            Field(settings.carWarnKeywords, "Keywords, comma separated (empty = defaults)") { v -> viewModel.update { it.copy(carWarnKeywords = v) } }
+            Hint(
+                "Maps has no fixed marker for road warnings and its wording depends on the app version and your language, so " +
+                    "a notification from Maps counts as a warning when its title or text contains one of these keywords. " +
+                    "Defaults: " + RoadWarning.DEFAULT_KEYWORDS.joinToString(", ") + ". It hides itself when the notification goes " +
+                    "away or when the navigation card is hidden, and never makes a sound."
+            )
+        }
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1047,6 +1071,7 @@ private fun DashboardPage(
     CarAutomationGroups(viewModel, settings)
     ParkedCardGroup(viewModel, settings)
     SpeedometerCardGroup(viewModel, settings)
+    RoadWarningCardGroup(viewModel, settings)
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
