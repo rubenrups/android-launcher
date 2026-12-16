@@ -130,6 +130,8 @@ private val SearchIndex = listOf(
     SettingHit("Two columns in landscape", Page.HOME, "grid rotate"),
     SettingHit("Open folders as a popup", Page.HOME, "inline expand folder"),
     SettingHit("Folder popup look", Page.HOME, "grid list columns opacity text size dim background"),
+    SettingHit("Open folders as a popup in the drawer", Page.DRAWER, "inline expand folder popup"),
+    SettingHit("Folders always open", Page.DRAWER, "inline expand folder drawer open expanded"),
     SettingHit("Folder popup in the drawer", Page.DRAWER, "grid list columns opacity text size dim background"),
     SettingHit("Search button", Page.HOME, "magnifier floating"),
     SettingHit("Recent apps on the home screen", Page.HOME, "icons bottom row last used dock count alignment size gap height placement"),
@@ -795,6 +797,18 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
             ChoiceRow("Position: $label", selected = settings.drawerFoldersPosition == key) {
                 viewModel.update { it.copy(drawerFoldersPosition = key) }
             }
+        }
+        SwitchRow(
+            "Open folders as a popup",
+            settings.drawerFolderPopup,
+            subtitle = "On: a folder opens as a card. Off: tap a folder to expand its contents inline in the list (the icon grid always uses the popup)",
+        ) { v -> viewModel.update { it.copy(drawerFolderPopup = v) } }
+        if (!settings.drawerFolderPopup) {
+            SwitchRow(
+                "Folders always open",
+                settings.drawerInlineAlwaysOpen,
+                subtitle = "Folder contents are already expanded when the drawer opens; you can still collapse one by tapping it",
+            ) { v -> viewModel.update { it.copy(drawerInlineAlwaysOpen = v) } }
         }
         Hint("A folder counts as used when any app inside it is. Mixed in, folders follow the apps' order above.")
     }
