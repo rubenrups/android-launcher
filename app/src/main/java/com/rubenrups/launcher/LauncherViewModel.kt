@@ -25,6 +25,7 @@ import com.rubenrups.launcher.data.LauncherPrefsHolder
 import com.rubenrups.launcher.data.Destination
 import com.rubenrups.launcher.data.BackupScheduler
 import com.rubenrups.launcher.data.GestureActions
+import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.CarLayout
 import com.rubenrups.launcher.data.ContextProfile
 import com.rubenrups.launcher.data.MindfulRule
@@ -403,6 +404,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setDashboardCardHidden(key: String, hidden: Boolean) = editCarLayout { c ->
         c.copy(hidden = if (hidden) c.hidden + key else c.hidden - key)
+    }
+
+    /** "Show card title" for one car-mode card: the title row is dropped while it is off. */
+    fun setDashboardCardTitleShown(key: String, shown: Boolean) = editCarLayout { c ->
+        c.copy(titleHidden = if (shown) c.titleHidden - key else c.titleHidden + key)
+    }
+
+    /** "Hide card when empty" for one car-mode card; stored only as a difference from the card's own default. */
+    fun setDashboardCardHideWhenEmpty(key: String, hide: Boolean) = editCarLayout { c ->
+        c.copy(emptyFlipped = CardDisplay.withHideWhenEmpty(key, hide, c.emptyFlipped))
     }
 
     fun moveHeaderItem(key: String, by: Int) = update { s ->

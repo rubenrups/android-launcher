@@ -290,6 +290,10 @@ data class LauncherSettings(
     val dashboardHidden: Set<String> = emptySet(),
     /** [DashboardModules] keys shown at half width; neighbouring half cards share a row. */
     val dashboardHalf: Set<String> = emptySet(),
+    /** [DashboardModules] keys whose title row is switched off ("Show card title"); stored as the hidden ones so titles default on. */
+    val dashboardTitleHidden: Set<String> = emptySet(),
+    /** [DashboardModules] keys whose "Hide card when empty" differs from [CardDisplay.hideWhenEmptyDefault]. */
+    val dashboardEmptyFlipped: Set<String> = emptySet(),
     /** The order of the car-mode cards ([DashboardModules] keys); missing ones are added at the end. */
     val dashboardOrder: List<String> = DashboardModules.all.map { it.first },
     /** Keep the screen on while car mode is open. */
@@ -630,6 +634,8 @@ class LauncherPrefs(context: Context) {
         dashboardOpacity = prefs.getInt(KEY_DASHBOARD_OPACITY, 100),
         launchAnimation = prefs.getBoolean(KEY_LAUNCH_ANIMATION, true),
         dashboardHalf = prefs.getString(KEY_DASH_HALF, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
+        dashboardTitleHidden = prefs.getString(KEY_DASH_TITLE_HIDDEN, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
+        dashboardEmptyFlipped = prefs.getString(KEY_DASH_EMPTY_FLIPPED, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
         dashboardHidden = prefs.getString(KEY_DASH_HIDDEN, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
         dashboardOrder = prefs.getString(KEY_DASH_ORDER, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }
             .let(DashboardModules::reconcileOrder),
@@ -824,6 +830,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_LAUNCH_ANIMATION, s.launchAnimation)
             .putString(KEY_DASH_HIDDEN, s.dashboardHidden.joinToString(SEPARATOR))
             .putString(KEY_DASH_HALF, s.dashboardHalf.joinToString(SEPARATOR))
+            .putString(KEY_DASH_TITLE_HIDDEN, s.dashboardTitleHidden.joinToString(SEPARATOR))
+            .putString(KEY_DASH_EMPTY_FLIPPED, s.dashboardEmptyFlipped.joinToString(SEPARATOR))
             .putString(KEY_DASH_ORDER, s.dashboardOrder.joinToString(SEPARATOR))
             .putBoolean(KEY_KEEP_SCREEN_ON, s.keepScreenOn)
             .putBoolean(KEY_CAR_AUTO_SCROLL, s.carAutoScrollTop)
@@ -1111,6 +1119,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_LAUNCH_ANIMATION = "launch_animation"
         const val KEY_DASH_HIDDEN = "dashboard_hidden"
         const val KEY_DASH_HALF = "dashboard_half"
+        const val KEY_DASH_TITLE_HIDDEN = "dashboard_title_hidden"
+        const val KEY_DASH_EMPTY_FLIPPED = "dashboard_empty_flipped"
         const val KEY_DASH_ORDER = "dashboard_order"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_CAR_AUTO_SCROLL = "car_auto_scroll_top"
