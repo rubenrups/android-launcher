@@ -71,7 +71,7 @@ class LauncherNotificationService : NotificationListenerService() {
     private val etaTracker = EtaTracker()
 
     /** ETA strip data: only from the ongoing Google Maps notification; null (strip hidden) if nothing is parseable. */
-    private fun publishEta(active: Array<StatusBarNotification>) {
+    private fun publishEta(active: Array<out StatusBarNotification>) {
         val maps = active.firstOrNull { it.packageName == MAPS_PACKAGE && it.isOngoing }
         val eta = maps?.let {
             val extras = it.notification.extras
