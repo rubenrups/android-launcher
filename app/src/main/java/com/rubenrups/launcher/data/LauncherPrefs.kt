@@ -55,6 +55,7 @@ object DashboardModules {
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
     const val WARNING = "roadwarning"
+    const val ROUTE = "audioroute"
 
     /**
      * A saved order made valid: unknown keys dropped, new cards added. The road-warning card, new to a layout saved
@@ -74,6 +75,7 @@ object DashboardModules {
         GLUCOSE to "Glucose",
         MEDIA to "Media player",
         VOLUME to "Volume",
+        ROUTE to "Audio route flip",
         WARNING to "Road warning",
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
@@ -375,6 +377,8 @@ data class LauncherSettings(
     val parkedSpot: GeoFix? = null,
     /** The speedometer card (GPS speed only): switched on in settings, which asks for the location permission. */
     val carSpeedoOn: Boolean = false,
+    /** Media routes used, most recent first: the audio-route flip goes back to the last one used. */
+    val carRouteHistory: List<String> = emptyList(),
     val carSpeedoMph: Boolean = false,
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
@@ -689,6 +693,7 @@ class LauncherPrefs(context: Context) {
         carParkedOn = prefs.getBoolean(KEY_CAR_PARKED_ON, false),
         parkedSpot = GeoFix.decode(prefs.getString(KEY_PARKED_SPOT, null)),
         carSpeedoOn = prefs.getBoolean(KEY_CAR_SPEEDO_ON, false),
+        carRouteHistory = AudioRoutes.parse(prefs.getString(KEY_CAR_ROUTE_HISTORY, "").orEmpty(), SEPARATOR),
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
@@ -883,6 +888,7 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_PARKED_ON, s.carParkedOn)
             .putString(KEY_PARKED_SPOT, s.parkedSpot?.encode())
             .putBoolean(KEY_CAR_SPEEDO_ON, s.carSpeedoOn)
+            .putString(KEY_CAR_ROUTE_HISTORY, s.carRouteHistory.joinToString(SEPARATOR))
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
@@ -1188,6 +1194,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_PARKED_ON = "car_parked_on"
         const val KEY_PARKED_SPOT = "parked_spot"
         const val KEY_CAR_SPEEDO_ON = "car_speedo_on"
+        const val KEY_CAR_ROUTE_HISTORY = "car_route_history"
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
