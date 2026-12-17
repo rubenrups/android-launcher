@@ -29,6 +29,7 @@ import com.rubenrups.launcher.data.AgendaEvent
 import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.SpeedSession
+import com.rubenrups.launcher.data.DieMode
 import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -46,6 +47,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
@@ -200,6 +202,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            DashboardModules.DIE -> settings.carDieOn
             // Only while Maps has a warning up; with navigation hidden (e.g. the desk profile) it never shows.
             DashboardModules.WARNING -> warning != null
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
@@ -239,6 +242,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
             DashboardModules.AGENDA -> AgendaCard(agenda)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.DIE -> DeciderDieCard(viewModel, settings)
             DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
             else -> Unit
         }
@@ -345,6 +349,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.DIE -> "DASHBOARD" to "Decider die card"
     DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
@@ -1196,6 +1201,73 @@ private fun NotificationsCard(items: List<NotificationItem>, connected: Boolean,
  * session's top speed and average. The GPS is read only while this is on screen with the app in the foreground; it
  * is switched off after two minutes standing still and comes back on movement or when the launcher is reopened.
  */
+@Composable
+private fun DeciderDieCard(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    val haptics = LocalHapticFeedback.current
+    val half = LocalHalfCard.current
+    val mode = DieMode.fromKey(settings.carDieMode)
+    var roll by remember { mutableStateOf<Int?>(null) }
+    var shown by remember { mutableStateOf<String?>(null) }
+    var rolling by remember { mutableStateOf(false) }
+    var trigger by remember { mutableIntStateOf(0) }
+    val spin = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    // A mode change clears the old result: a d20 "17" must not sit under the coin label.
+    LaunchedEffect(mode) { roll = null; shown = null; rolling = false }
+    LaunchedEffect(trigger) {
+        if (trigger == 0) return@LaunchedEffect
+        val result = mode.roll()
+        rolling = true
+        val tumble = launch {
+            spin.snapTo(0f)
+            spin.animateTo(720f, androidx.compose.animation.core.tween(650, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+        // Faces flick past while it tumbles, then the real result lands.
+        repeat(8) { shown = mode.face(mode.roll()); kotlinx.coroutines.delay(70) }
+        tumble.join()
+        roll = result
+        shown = mode.face(result)
+        rolling = false
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        scale.snapTo(1.25f)
+        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 300f))
+    }
+    val accent = Accent
+    Card(
+        Modifier.pointerInput(mode) {
+            detectTapGestures(
+                onTap = { trigger++ },
+                onLongPress = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.update { it.copy(carDieMode = mode.next().key) }
+                },
+            )
+        },
+    ) {
+        CardTitle("🎲 Decider · ${mode.label}")
+        Box(Modifier.fillMaxWidth().padding(vertical = if (half) 4.dp else 12.dp), contentAlignment = Alignment.Center) {
+            val text = shown
+            val big = mode == DieMode.COIN
+            Text(
+                text ?: "Tap to roll",
+                color = if (text == null) Color.White.copy(alpha = 0.6f) else if (rolling) Color.White.copy(alpha = 0.8f) else accent,
+                fontSize = when {
+                    text == null -> if (half) 20.sp else 32.sp
+                    big -> if (half) 40.sp else 72.sp
+                    else -> if (half) 72.sp else 140.sp
+                },
+                fontWeight = FontWeight.Light, maxLines = 1,
+                modifier = Modifier.graphicsLayer {
+                    rotationZ = if (rolling) spin.value else 0f
+                    scaleX = scale.value
+                    scaleY = scale.value
+                },
+            )
+        }
+        Text("Hold to switch: coin · d6 · d20", color = Color.White.copy(alpha = 0.5f), fontSize = if (half) 11.sp else 14.sp)
+    }
+}
+
 @Composable
 private fun SpeedometerCard(settings: LauncherSettings) {
     val context = LocalContext.current
