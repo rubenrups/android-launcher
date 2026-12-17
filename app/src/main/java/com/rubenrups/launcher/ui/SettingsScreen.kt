@@ -1194,6 +1194,9 @@ private fun DashboardPage(
     Section("DASHBOARD/perCard") {
         ParkedCardGroup(viewModel, settings)
         SpeedometerCardGroup(viewModel, settings)
+        Group("Decider die card") {
+            SwitchRow("Show a decider die", settings.carDieOn, subtitle = "Tap to roll; hold to switch between coin flip, d6 and d20") { v -> viewModel.update { it.copy(carDieOn = v) } }
+        }
         RoadWarningCardGroup(viewModel, settings)
         Group("Volume card") {
             SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }

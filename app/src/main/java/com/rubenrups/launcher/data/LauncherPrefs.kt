@@ -55,6 +55,7 @@ object DashboardModules {
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
     const val WARNING = "roadwarning"
+    const val DIE = "die"
 
     /**
      * A saved order made valid: unknown keys dropped, new cards added. The road-warning card, new to a layout saved
@@ -86,6 +87,7 @@ object DashboardModules {
         WEATHER to "Hourly weather",
         QUICK to "Quick settings",
         STATS to "Battery, weather and next event",
+        DIE to "Decider die",
     )
 }
 
@@ -379,6 +381,9 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The decider die card: switched on in settings; the chosen mode (a [DieMode] key) is remembered across restarts. */
+    val carDieOn: Boolean = false,
+    val carDieMode: String = DieMode.COIN.key,
     /** The road-warning strip (Maps incidents): on/off, below the navigation card instead of above, and the editable keywords. */
     val carWarnOn: Boolean = true,
     val carWarnBelow: Boolean = false,
@@ -688,6 +693,8 @@ class LauncherPrefs(context: Context) {
         carModeWasOpen = prefs.getBoolean(KEY_CAR_WAS_OPEN, false),
         carParkedOn = prefs.getBoolean(KEY_CAR_PARKED_ON, false),
         parkedSpot = GeoFix.decode(prefs.getString(KEY_PARKED_SPOT, null)),
+        carDieOn = prefs.getBoolean(KEY_CAR_DIE_ON, false),
+        carDieMode = DieMode.fromKey(prefs.getString(KEY_CAR_DIE_MODE, null)).key,
         carSpeedoOn = prefs.getBoolean(KEY_CAR_SPEEDO_ON, false),
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
@@ -882,6 +889,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_WAS_OPEN, s.carModeWasOpen)
             .putBoolean(KEY_CAR_PARKED_ON, s.carParkedOn)
             .putString(KEY_PARKED_SPOT, s.parkedSpot?.encode())
+            .putBoolean(KEY_CAR_DIE_ON, s.carDieOn)
+            .putString(KEY_CAR_DIE_MODE, DieMode.fromKey(s.carDieMode).key)
             .putBoolean(KEY_CAR_SPEEDO_ON, s.carSpeedoOn)
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
@@ -1187,6 +1196,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_WAS_OPEN = "car_mode_was_open"
         const val KEY_CAR_PARKED_ON = "car_parked_on"
         const val KEY_PARKED_SPOT = "parked_spot"
+        const val KEY_CAR_DIE_ON = "car_die_on"
+        const val KEY_CAR_DIE_MODE = "car_die_mode"
         const val KEY_CAR_SPEEDO_ON = "car_speedo_on"
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
