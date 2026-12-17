@@ -1195,6 +1195,9 @@ private fun DashboardPage(
         ParkedCardGroup(viewModel, settings)
         SpeedometerCardGroup(viewModel, settings)
         RoadWarningCardGroup(viewModel, settings)
+        Group("Audio route card") {
+            Hint("Shows where media is playing and flips to the last output used (or cycles when more are connected) with one tap. It dims when only one output is available. If this phone does not let the launcher switch outputs, the tap opens the system output list instead. Switch it on or off, move it and make it half width in the list further down.")
+        }
         Group("Volume card") {
             SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
             SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
