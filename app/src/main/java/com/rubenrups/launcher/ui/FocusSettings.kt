@@ -51,57 +51,63 @@ internal fun FocusPage(viewModel: LauncherViewModel, settings: LauncherSettings)
     var picking by remember { mutableStateOf(false) }
     val chosen = installed.filter { it.key in settings.focusApps }.sortedBy { it.label.lowercase() }
 
-    Group("Apps to hide") {
-        chosen.forEach { app ->
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(app.label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text(
-                    "Remove",
-                    color = Accent,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clickable { viewModel.update { it.copy(focusApps = it.focusApps - app.key) } }.padding(12.dp),
-                )
-            }
-        }
-        NavRow("Choose apps") { picking = true }
-        Hint("While focus mode is on, these apps disappear from the home screen, the drawer and search. Nothing is uninstalled or changed.")
-    }
-    Group("Turn it on") {
-        SwitchRow(
-            "Focus mode",
-            settings.focusManual,
-            subtitle = "On until you turn it off (or pause it from the home screen)",
-        ) { on -> viewModel.setFocusManual(on) }
-        SwitchRow("Turn on by schedule", settings.focusScheduleOn) { on -> viewModel.update { it.copy(focusScheduleOn = on) } }
-        if (settings.focusScheduleOn) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Days.forEach { (day, label) ->
-                    val on = day in settings.focusDays
-                    Text(
-                        label,
-                        color = if (on) Color(0xFF14181B) else Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .weight(1f)
-                            .background(if (on) Color.White else Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
-                            .clickable { viewModel.update { it.copy(focusDays = if (on) it.focusDays - day else it.focusDays + day) } }
-                            .padding(vertical = 10.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
+    Section("FOCUS/on") {
+        Group("Turn it on") {
+            SwitchRow(
+                "Focus mode",
+                settings.focusManual,
+                subtitle = "On until you turn it off (or pause it from the home screen)",
+            ) { on -> viewModel.setFocusManual(on) }
+            SwitchRow("Turn on by schedule", settings.focusScheduleOn) { on -> viewModel.update { it.copy(focusScheduleOn = on) } }
+            if (settings.focusScheduleOn) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Days.forEach { (day, label) ->
+                        val on = day in settings.focusDays
+                        Text(
+                            label,
+                            color = if (on) Color(0xFF14181B) else Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(if (on) Color.White else Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+                                .clickable { viewModel.update { it.copy(focusDays = if (on) it.focusDays - day else it.focusDays + day) } }
+                                .padding(vertical = 10.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
                 }
+                SliderRow("From", formatMinutes(settings.focusStartMin), settings.focusStartMin / 30f, 0f..47f) { v ->
+                    viewModel.update { it.copy(focusStartMin = v.toInt() * 30) }
+                }
+                SliderRow("Until", formatMinutes(settings.focusEndMin), settings.focusEndMin / 30f, 0f..47f) { v ->
+                    viewModel.update { it.copy(focusEndMin = v.toInt() * 30) }
+                }
+                Hint("A schedule that ends before it starts (22:00 until 06:00) runs overnight.")
             }
-            SliderRow("From", formatMinutes(settings.focusStartMin), settings.focusStartMin / 30f, 0f..47f) { v ->
-                viewModel.update { it.copy(focusStartMin = v.toInt() * 30) }
-            }
-            SliderRow("Until", formatMinutes(settings.focusEndMin), settings.focusEndMin / 30f, 0f..47f) { v ->
-                viewModel.update { it.copy(focusEndMin = v.toInt() * 30) }
-            }
-            Hint("A schedule that ends before it starts (22:00 until 06:00) runs overnight.")
         }
     }
 
-    MindfulGroup(viewModel, settings)
+    Section("FOCUS/apps") {
+        Group("Apps to hide") {
+            chosen.forEach { app ->
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(app.label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        "Remove",
+                        color = Accent,
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { viewModel.update { it.copy(focusApps = it.focusApps - app.key) } }.padding(12.dp),
+                    )
+                }
+            }
+            NavRow("Choose apps") { picking = true }
+            Hint("While focus mode is on, these apps disappear from the home screen, the drawer and search. Nothing is uninstalled or changed.")
+        }
+    }
+    Section("FOCUS/mindful") {
+        MindfulGroup(viewModel, settings)
+    }
 
     if (picking) {
         Dialog(onDismissRequest = { picking = false }) {
