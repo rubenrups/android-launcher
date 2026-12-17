@@ -28,6 +28,8 @@ import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.AgendaEvent
 import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.DefrostEstimate
+import com.rubenrups.launcher.data.WeatherClient
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedUnit
@@ -59,6 +61,9 @@ import com.rubenrups.launcher.data.GestureActions
 import com.rubenrups.launcher.expandNotificationShade
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -202,6 +207,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.SPEEDO -> settings.carSpeedoOn
             // Only while Maps has a warning up; with navigation hidden (e.g. the desk profile) it never shows.
             DashboardModules.WARNING -> warning != null
+            DashboardModules.DEFROST -> settings.carDefrostOn
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context) && !collapsed(key, agenda.isEmpty())
             // Empty and connected: nothing to show, so the card stays out of the way (unless "Hide card when empty" is off).
@@ -240,6 +246,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.AGENDA -> AgendaCard(agenda)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
             DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
+            DashboardModules.DEFROST -> DefrostCard(settings)
             else -> Unit
         }
     }
@@ -346,6 +353,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
     DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
+    DashboardModules.DEFROST -> "DASHBOARD" to "Defrost countdown card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1332,4 +1340,52 @@ private fun RoadWarningCard(item: NotificationItem) {
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
     }
+}
+
+/**
+ * Minutes until the windshield is clear, from the outside temperature ([DefrostEstimate]). Only shows a number below
+ * 3 °C; otherwise the card stays dim and empty. The temperature comes from the device's last known location when
+ * location is allowed, else from the weather city, and is fetched again every [DefrostEstimate.REFRESH_MS].
+ */
+@Composable
+private fun DefrostCard(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val city = settings.weatherCity.trim()
+    val tempC by produceState<Double?>(null, city) {
+        while (true) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    val fix = lastKnownLocation(context)
+                    WeatherClient.fetchCelsius(city, fix?.latitude, fix?.longitude)
+                }.getOrNull()
+            } ?: value
+            delay(DefrostEstimate.REFRESH_MS)
+        }
+    }
+    val minutes = tempC?.let { DefrostEstimate.minutes(it) }
+    Card(Modifier.alpha(if (minutes == null) 0.45f else 1f)) {
+        Text("❄ Defrost", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        if (minutes != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
+                Text("~$minutes", color = Accent, fontSize = if (half) 64.sp else 120.sp, fontWeight = FontWeight.Light, maxLines = 1)
+                Text("min", color = Color.White.copy(alpha = 0.7f), fontSize = if (half) 14.sp else 24.sp, modifier = Modifier.padding(start = 8.dp, bottom = if (half) 12.dp else 22.dp))
+            }
+            Text("${tempC?.roundToInt()}° outside · windshield clear in about $minutes min", color = Color.White.copy(alpha = 0.8f), fontSize = if (half) 12.sp else 16.sp, modifier = Modifier.padding(top = 4.dp))
+        } else {
+            Text(
+                if (tempC == null) "Waiting for the temperature…" else "No frost expected (${tempC?.roundToInt()}° outside)",
+                color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 14.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp),
+            )
+        }
+        Text(DefrostEstimate.INFO_LINE, color = Color.White.copy(alpha = 0.45f), fontSize = if (half) 10.sp else 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** The newest position the system already has (fine or coarse permission), or null; never starts the GPS. */
+private fun lastKnownLocation(context: android.content.Context): android.location.Location? {
+    if (!hasLocationPermission(context)) return null
+    val manager = context.getSystemService(android.location.LocationManager::class.java) ?: return null
+    return manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+        .maxByOrNull { it.time }
 }
