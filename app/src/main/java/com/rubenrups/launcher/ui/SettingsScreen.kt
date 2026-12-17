@@ -70,6 +70,7 @@ import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
 import com.rubenrups.launcher.data.SpeedUnit
+import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.AppsSource
 import com.rubenrups.launcher.data.ContextProfile
@@ -81,6 +82,7 @@ import com.rubenrups.launcher.data.withGestures
 import com.rubenrups.launcher.data.DrawerSort
 import com.rubenrups.launcher.data.AppInfo
 import com.rubenrups.launcher.data.CalendarReader
+import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.GestureActions
 import com.rubenrups.launcher.data.HeaderItems
@@ -129,6 +131,8 @@ private val SearchIndex = listOf(
     SettingHit("Two columns in landscape", Page.HOME, "grid rotate"),
     SettingHit("Open folders as a popup", Page.HOME, "inline expand folder"),
     SettingHit("Folder popup look", Page.HOME, "grid list columns opacity text size dim background"),
+    SettingHit("Open folders as a popup in the drawer", Page.DRAWER, "inline expand folder popup"),
+    SettingHit("Folders always open", Page.DRAWER, "inline expand folder drawer open expanded"),
     SettingHit("Folder popup in the drawer", Page.DRAWER, "grid list columns opacity text size dim background"),
     SettingHit("Search button", Page.HOME, "magnifier floating"),
     SettingHit("Recent apps on the home screen", Page.HOME, "icons bottom row last used dock count alignment size gap height placement"),
@@ -795,6 +799,18 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
                 viewModel.update { it.copy(drawerFoldersPosition = key) }
             }
         }
+        SwitchRow(
+            "Open folders as a popup",
+            settings.drawerFolderPopup,
+            subtitle = "On: a folder opens as a card. Off: tap a folder to expand its contents inline in the list (the icon grid always uses the popup)",
+        ) { v -> viewModel.update { it.copy(drawerFolderPopup = v) } }
+        if (!settings.drawerFolderPopup) {
+            SwitchRow(
+                "Folders always open",
+                settings.drawerInlineAlwaysOpen,
+                subtitle = "Folder contents are already expanded when the drawer opens; you can still collapse one by tapping it",
+            ) { v -> viewModel.update { it.copy(drawerInlineAlwaysOpen = v) } }
+        }
         Hint("A folder counts as used when any app inside it is. Mixed in, folders follow the apps' order above.")
     }
     Group("Search ranking") {
@@ -954,6 +970,29 @@ private fun RainRadarCardGroup(viewModel: LauncherViewModel, settings: LauncherS
     }
 }
 
+/** The road-warning strip: on/off, above or below navigation, and the keywords that decide what counts as a warning. */
+@Composable
+private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("Road warning card") {
+        SwitchRow(
+            "Show Maps road warnings",
+            settings.carWarnOn,
+            subtitle = "A highlighted strip while Google Maps has an incident, object or police warning up. Uses notification access",
+        ) { v -> viewModel.update { it.copy(carWarnOn = v) } }
+        if (settings.carWarnOn) {
+            ChoiceRow("Above the navigation card", !settings.carWarnBelow) { viewModel.setRoadWarningBelow(false) }
+            ChoiceRow("Below the navigation card", settings.carWarnBelow) { viewModel.setRoadWarningBelow(true) }
+            Field(settings.carWarnKeywords, "Keywords, comma separated (empty = defaults)") { v -> viewModel.update { it.copy(carWarnKeywords = v) } }
+            Hint(
+                "Maps has no fixed marker for road warnings and its wording depends on the app version and your language, so " +
+                    "a notification from Maps counts as a warning when its title or text contains one of these keywords. " +
+                    "Defaults: " + RoadWarning.DEFAULT_KEYWORDS.joinToString(", ") + ". It hides itself when the notification goes " +
+                    "away or when the navigation card is hidden, and never makes a sound."
+            )
+        }
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1067,6 +1106,7 @@ private fun DashboardPage(
     ParkedCardGroup(viewModel, settings)
     SpeedometerCardGroup(viewModel, settings)
     RainRadarCardGroup(viewModel, settings)
+    RoadWarningCardGroup(viewModel, settings)
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
@@ -1096,6 +1136,26 @@ private fun DashboardPage(
             ChoiceRow("Show: $label", selected = settings.carRecentsSource == key) { viewModel.update { it.copy(carRecentsSource = key) } }
         }
         Hint("Most used counts apps opened from the launcher. The card itself is switched on or off in the list below.")
+    }
+    // One block per car-mode card, generated from the card list, so a new card gets its display options automatically.
+    Group("Card display") {
+        DashboardModules.all.forEach { (key, label) ->
+            Text(label, color = Accent, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp))
+            SwitchRow("Show card title", CardDisplay.titleShown(key, settings.dashboardTitleHidden)) { v ->
+                viewModel.setDashboardCardTitleShown(key, v)
+            }
+            if (CardDisplay.hasEmptyState(key)) {
+                SwitchRow(
+                    "Hide card when empty",
+                    CardDisplay.hideWhenEmpty(key, settings.dashboardEmptyFlipped),
+                    subtitle = "The card takes no space while it has nothing to show",
+                ) { v -> viewModel.setDashboardCardHideWhenEmpty(key, v) }
+            }
+        }
+        Hint(
+            "Applies to the car-mode profile you are editing. Hide card when empty is listed for cards that have an empty state; " +
+                "weather, recent apps, parked car, speedometer and road warning already hide themselves until they have something to show."
+        )
     }
     Group("Cards, in order") {
         val order = settings.dashboardOrder
