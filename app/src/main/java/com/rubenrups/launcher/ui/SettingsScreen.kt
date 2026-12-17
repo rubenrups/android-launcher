@@ -70,6 +70,7 @@ import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
 import com.rubenrups.launcher.data.SpeedUnit
+import com.rubenrups.launcher.data.SunGlare
 import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.AppsSource
 import com.rubenrups.launcher.data.ContextProfile
@@ -935,6 +936,32 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch for the ambient low-sun glare dial. It asks for no permission: it uses the location car mode already has. */
+@Composable
+private fun GlareDialGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("Sun glare dial") {
+        SwitchRow(
+            "Low-sun glare dial",
+            settings.carGlareOn,
+            subtitle = "A faint arc at the top of car mode; it glows ahead when the sun is low and in your eyes. Worked out on the phone, no internet",
+        ) { v -> viewModel.update { it.copy(carGlareOn = v) } }
+        if (settings.carGlareOn) {
+            SwitchRow("Fixed direction", settings.carGlareFixed, subtitle = "Use the direction below while there is no GPS bearing (standing still)") { v ->
+                viewModel.update { it.copy(carGlareFixed = v) }
+            }
+            if (settings.carGlareFixed) {
+                SliderRow("Facing", "${settings.carGlareHeading}° (0 = north, 90 = east)", settings.carGlareHeading.toFloat(), 0f..359f) { v ->
+                    viewModel.update { it.copy(carGlareHeading = SunGlare.clampHeading(v.roundToInt())) }
+                }
+            }
+        }
+        Hint(
+            "Uses precise or approximate location if you already allowed it for another card, otherwise the last known " +
+                "position from car mode. Without any position the dial stays empty."
+        )
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1047,6 +1074,7 @@ private fun DashboardPage(
     CarAutomationGroups(viewModel, settings)
     ParkedCardGroup(viewModel, settings)
     SpeedometerCardGroup(viewModel, settings)
+    GlareDialGroup(viewModel, settings)
     Group("Volume card") {
         SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
         SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
