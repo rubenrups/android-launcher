@@ -25,12 +25,14 @@ import com.rubenrups.launcher.data.LauncherPrefsHolder
 import com.rubenrups.launcher.data.Destination
 import com.rubenrups.launcher.data.BackupScheduler
 import com.rubenrups.launcher.data.GestureActions
+import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.CarLayout
 import com.rubenrups.launcher.data.ContextProfile
 import com.rubenrups.launcher.data.MindfulRule
 import com.rubenrups.launcher.data.opensOnDayOf
 import com.rubenrups.launcher.notifications.NotificationStore
 import com.rubenrups.launcher.data.GestureSet
+import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.carLayout
 import com.rubenrups.launcher.data.gestureSet
 import com.rubenrups.launcher.data.withCarLayout
@@ -344,6 +346,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Sets where the road-warning strip sits and moves it next to the navigation card in the layout you can see. */
+    fun setRoadWarningBelow(below: Boolean) {
+        update { it.copy(carWarnBelow = below) }
+        editCarLayout { c ->
+            c.copy(order = com.rubenrups.launcher.notifications.RoadWarning.place(c.order, DashboardModules.WARNING, DashboardModules.NAVIGATION, below))
+        }
+    }
+
     /** Follows the drive: the newest position, kept so it can become the parked spot when the car's Bluetooth lets go. */
     fun recordFix(fix: com.rubenrups.launcher.data.GeoFix) = LastFixStore.put(getApplication(), fix)
 
@@ -394,6 +404,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setDashboardCardHidden(key: String, hidden: Boolean) = editCarLayout { c ->
         c.copy(hidden = if (hidden) c.hidden + key else c.hidden - key)
+    }
+
+    /** "Show card title" for one car-mode card: the title row is dropped while it is off. */
+    fun setDashboardCardTitleShown(key: String, shown: Boolean) = editCarLayout { c ->
+        c.copy(titleHidden = if (shown) c.titleHidden - key else c.titleHidden + key)
+    }
+
+    /** "Hide card when empty" for one car-mode card; stored only as a difference from the card's own default. */
+    fun setDashboardCardHideWhenEmpty(key: String, hide: Boolean) = editCarLayout { c ->
+        c.copy(emptyFlipped = CardDisplay.withHideWhenEmpty(key, hide, c.emptyFlipped))
     }
 
     fun moveHeaderItem(key: String, by: Int) = update { s ->

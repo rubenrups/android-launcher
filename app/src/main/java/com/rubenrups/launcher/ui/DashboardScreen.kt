@@ -25,9 +25,12 @@ import com.rubenrups.launcher.data.appSections
 import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.topAppKeys
+import com.rubenrups.launcher.data.AgendaEvent
+import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.RadioPresets
 import com.rubenrups.launcher.data.SpeedSession
+import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
 import com.rubenrups.launcher.data.StillTimer
@@ -38,6 +41,7 @@ import android.content.Intent
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -111,6 +115,21 @@ import java.util.Locale
 
 private val CardShape = RoundedCornerShape(16.dp)
 
+/** False while the current card's "Show card title" option is off; see [CardTitle]. */
+private val LocalCardTitleShown = compositionLocalOf { true }
+
+/** The small label row at the top of a card. Every card draws its title through this, so the option applies to all of them. */
+@Composable
+private fun CardTitle(text: String, modifier: Modifier = Modifier) {
+    if (LocalCardTitleShown.current) Text(text, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = modifier)
+}
+
+/** Space between a card's title and its content, dropped with the title so no empty gap is left. */
+@Composable
+private fun TitleGap(height: androidx.compose.ui.unit.Dp) {
+    if (LocalCardTitleShown.current) Spacer(Modifier.height(height))
+}
+
 /** True while a card is drawn at half width, so it can shrink its text. */
 private val LocalHalfCard = compositionLocalOf { false }
 
@@ -170,7 +189,12 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val currentSettings by rememberUpdatedState(settings)
 
     // The cards that currently have something to show, in the chosen order.
-    val visible = settings.dashboardOrder.filter { key ->
+    // A layout saved before the warning card existed (profiles keep their own) still gets it, above navigation.
+    val warning = if (settings.carWarnOn && DashboardModules.NAVIGATION !in settings.dashboardHidden) RoadWarning.latest(notifications, settings.carWarnKeywords) else null
+    val collapsed = { key: String, empty: Boolean -> CardDisplay.collapses(key, empty, settings.dashboardEmptyFlipped) }
+    // Read here (not inside the card) so an empty agenda can collapse; the card still gets its events from this list.
+    val agenda = rememberAgenda(CalendarReader.hasPermission(context), settings.agendaCount, settings.agendaAllDay)
+    val visible = DashboardModules.reconcileOrder(settings.dashboardOrder).filter { key ->
         key !in settings.dashboardHidden && when (key) {
             DashboardModules.WEATHER -> hours.isNotEmpty()
             DashboardModules.RECENTS -> settings.topAppKeys(settings.carRecentsSource).isNotEmpty()
@@ -178,10 +202,16 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
             DashboardModules.RADIO -> settings.carRadioOn
+            // Only while Maps has a warning up; with navigation hidden (e.g. the desk profile) it never shows.
+            DashboardModules.WARNING -> warning != null
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
-            DashboardModules.AGENDA -> CalendarReader.hasPermission(context)
-            // Empty and connected: nothing to show, so the card stays out of the way.
-            DashboardModules.NOTIFICATIONS -> notifications.isNotEmpty() || !listenerConnected
+            DashboardModules.AGENDA -> CalendarReader.hasPermission(context) && !collapsed(key, agenda.isEmpty())
+            // Empty and connected: nothing to show, so the card stays out of the way (unless "Hide card when empty" is off).
+            DashboardModules.NOTIFICATIONS -> !collapsed(key, notifications.isEmpty() && listenerConnected)
+            DashboardModules.MEDIA -> !collapsed(key, media == null)
+            DashboardModules.NAVIGATION -> !collapsed(key, navigation == null && settings.destinations.none { it.address.isNotBlank() })
+            DashboardModules.APPS -> !collapsed(key, settings.carApps.isEmpty())
+            DashboardModules.CALLS -> !collapsed(key, settings.callContacts.isEmpty())
             else -> true
         }
     }
@@ -209,9 +239,10 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.RECENTS -> RecentAppsCard(viewModel, settings)
             DashboardModules.STATS -> StatTiles(battery, weather, nextEvent?.text)
             DashboardModules.PARKED -> ParkedCard(viewModel, settings)
-            DashboardModules.AGENDA -> AgendaCard(settings)
+            DashboardModules.AGENDA -> AgendaCard(agenda)
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
             DashboardModules.RADIO -> RadioCard(settings)
+            DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
             else -> Unit
         }
     }
@@ -227,7 +258,10 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             onToggleHalf = { viewModel.setDashboardCardHalf(key, key !in settings.dashboardHalf) },
             onOpenSettings = openSettingsFor(key),
         ) {
-            CompositionLocalProvider(LocalHalfCard provides (key in settings.dashboardHalf)) { content(key) }
+            CompositionLocalProvider(
+                LocalHalfCard provides (key in settings.dashboardHalf),
+                LocalCardTitleShown provides CardDisplay.titleShown(key, settings.dashboardTitleHidden),
+            ) { content(key) }
         }
     }
     Column(
@@ -315,6 +349,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
     DashboardModules.RADIO -> "DASHBOARD" to "Radio card"
+    DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -408,7 +443,7 @@ private fun GlucoseCard(viewModel: LauncherViewModel, onOpenSettings: () -> Unit
 
     if (!settings.glucoseEnabled) {
         Card(onClick = onOpenSettings) {
-            Text("Glucose", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+            CardTitle("Glucose")
             Text("Set up LibreLinkUp in Settings →", color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
         }
         return
@@ -419,10 +454,8 @@ private fun GlucoseCard(viewModel: LauncherViewModel, onOpenSettings: () -> Unit
     // Just the value and arrow; tapping the card opens the Libre app.
     val half = LocalHalfCard.current
     Card(onClick = { viewModel.openGlucoseApp() }) {
-        Text(
+        CardTitle(
             "Glucose · ${glucoseUnit(settings.glucoseMmol)}",
-            color = Color.White.copy(alpha = 0.6f),
-            fontSize = 13.sp,
         )
         if (latest == null) {
             Text(if (state.error == null) "Loading…" else "No reading", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light)
@@ -480,7 +513,7 @@ internal fun NavigationCard(nav: NavigationState, modifier: Modifier = Modifier,
             }
         },
     ) {
-        Text("🧭 Navigation", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("🧭 Navigation")
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The turn arrow from the navigation app's own notification, when we managed to read it.
             nav.maneuver?.let { picture ->
@@ -543,8 +576,8 @@ private fun HourlyCard(hours: List<HourlyPoint>, city: String) {
     Card(
         onClick = { openWeatherSearch(context, city) },
     ) {
-        Text("Weather · $city", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-        Spacer(Modifier.height(8.dp))
+        CardTitle("Weather · $city")
+        TitleGap(8.dp)
         // Half width fits three hours across, so the twelve hours wrap onto a second line instead of being squeezed.
         val half = LocalHalfCard.current
         (if (half) hours.chunked(HALF_HOURS_PER_ROW) else listOf(hours)).forEachIndexed { index, rowHours ->
@@ -602,9 +635,9 @@ private fun QuickSettingsCard(viewModel: LauncherViewModel) {
     // Half width fits three tiles across; full width five.
     val perRow = if (LocalHalfCard.current) HALF_QUICK_TILES_PER_ROW else QUICK_TILES_PER_ROW
     Card {
-        Text("Quick settings", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-        tiles.chunked(perRow).forEach { rowTiles ->
-            Spacer(Modifier.height(8.dp))
+        CardTitle("Quick settings")
+        tiles.chunked(perRow).forEachIndexed { rowIndex, rowTiles ->
+            if (rowIndex > 0) Spacer(Modifier.height(8.dp)) else TitleGap(8.dp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowTiles.forEach { QuickTile(it.icon, it.label, it.active, it.onClick) }
                 repeat(perRow - rowTiles.size) { Spacer(Modifier.weight(1f)) }
@@ -625,7 +658,7 @@ private fun ParkedCard(viewModel: LauncherViewModel, settings: LauncherSettings)
     val timeFormat = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
     val half = LocalHalfCard.current
     Card {
-        Text("🅿️ Parked car", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("🅿️ Parked car")
         when {
             !permitted -> Text(
                 "＋ Allow location to remember where you park",
@@ -686,13 +719,12 @@ private fun ParkedButton(label: String, onClick: () -> Unit) {
 
 /** The next few calendar events, big enough to read at a glance; tap one to open it. */
 @Composable
-private fun AgendaCard(settings: LauncherSettings) {
+private fun AgendaCard(events: List<AgendaEvent>) {
     val context = LocalContext.current
-    val events = rememberAgenda(true, settings.agendaCount, settings.agendaAllDay)
     val format = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
     val half = LocalHalfCard.current
     Card {
-        Text("📅 Agenda", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("📅 Agenda")
         if (events.isEmpty()) {
             Text("Nothing coming up", color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 15.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp))
         }
@@ -721,7 +753,7 @@ private fun VolumeCard(settings: LauncherSettings) {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(AudioManager::class.java) }
     Card {
-        Text("Volume", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("Volume")
         VolumeRow("Media", AudioManager.STREAM_MUSIC, audio, settings.carVolumeMute, context.contentResolver)
         if (settings.carVolumeRing) {
             Spacer(Modifier.height(4.dp))
@@ -923,10 +955,10 @@ private fun NavigateCard(destinations: List<Destination>, onOpenSettings: () -> 
     tiles.add(Triple("🗺️", "Maps", { openMaps() }))
 
     Card {
-        Text("🧭 Navigate", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("🧭 Navigate")
         val perRow = tilesPerRow()
-        tiles.chunked(perRow).forEach { rowTiles ->
-            Spacer(Modifier.height(10.dp))
+        tiles.chunked(perRow).forEachIndexed { rowIndex, rowTiles ->
+            if (rowIndex > 0) Spacer(Modifier.height(10.dp)) else TitleGap(10.dp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rowTiles.forEach { (icon, label, action) -> NavTile(icon, label, action) }
                 // Keep tiles in a short last row the same width as the others.
@@ -978,9 +1010,9 @@ private fun QuickAppsCard(viewModel: LauncherViewModel, keys: List<String>, onOp
     val byKey = remember(installed) { installed.associateBy { it.key } }
     val apps = keys.mapNotNull { byKey[it] }
     Card {
-        Text("Apps", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("Apps")
         if (apps.isEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            TitleGap(10.dp)
             Text(
                 "＋ Choose apps for quick launch",
                 color = Accent,
@@ -1003,7 +1035,7 @@ private fun RecentAppsCard(viewModel: LauncherViewModel, settings: LauncherSetti
     Card {
         sections.forEachIndexed { index, (title, apps) ->
             if (index > 0) Spacer(Modifier.height(12.dp))
-            Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+            CardTitle(title)
             AppTiles(viewModel, apps)
         }
     }
@@ -1064,7 +1096,7 @@ private fun CallsCard(contacts: List<CallContact>, direct: Boolean, onOpenSettin
         runCatching { context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
     Card {
-        Text("📞 Call", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("📞 Call")
         if (contacts.isEmpty()) {
             Text(
                 "＋ Choose people to call",
@@ -1113,12 +1145,11 @@ private fun NotificationsCard(items: List<NotificationItem>, connected: Boolean,
     val half = LocalHalfCard.current
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (items.isEmpty()) "Notifications" else "Notifications · ${items.size}",
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f),
-            )
+            if (LocalCardTitleShown.current) {
+                CardTitle(if (items.isEmpty()) "Notifications" else "Notifications · ${items.size}", Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             if (items.isNotEmpty()) {
                 Text(
                     "Clear all",
@@ -1233,7 +1264,7 @@ private fun SpeedometerCard(settings: LauncherSettings) {
     val accent = Accent
     val unit = SpeedUnit.label(mph)
     Card {
-        Text("🚗 Speed", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        CardTitle("🚗 Speed")
         if (!permitted) {
             Text(
                 "＋ Allow precise location to show your speed",
@@ -1421,6 +1452,40 @@ private fun RadioCard(settings: LauncherSettings) {
             color = Color.White.copy(alpha = if (activePreset != null) 0.9f else 0.6f),
             fontSize = if (half) 14.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+/**
+ * The latest Google Maps road warning as one big line in an amber (red for something on the road) strip. Tapping opens
+ * Maps. It silently appears and goes away with the notification; it makes no sound or vibration of its own.
+ */
+@Composable
+private fun RoadWarningCard(item: NotificationItem) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val tone = if (RoadWarning.isSevere(item)) Color(0xFFFF5252) else Color(0xFFFFB300)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(tone.copy(alpha = 0.18f), CardShape)
+            .border(2.dp, tone, CardShape)
+            .clickable {
+                val opened = item.contentIntent?.sendAllowingLaunch(context) == true
+                if (!opened) {
+                    context.packageManager.getLaunchIntentForPackage(item.packageName)?.let {
+                        runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+            }
+            .padding(horizontal = if (half) 12.dp else 16.dp, vertical = if (half) 12.dp else 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("⚠", color = tone, fontSize = if (half) 26.sp else 40.sp, modifier = Modifier.padding(end = 12.dp))
+        Text(
+            RoadWarning.line(item),
+            color = Color.White, fontSize = if (half) 18.sp else 30.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
     }
 }

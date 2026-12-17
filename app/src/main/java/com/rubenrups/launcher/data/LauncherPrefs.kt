@@ -55,6 +55,19 @@ object DashboardModules {
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
     const val RADIO = "radio"
+    const val WARNING = "roadwarning"
+
+    /**
+     * A saved order made valid: unknown keys dropped, new cards added. The road-warning card, new to a layout saved
+     * before it existed, goes above navigation (its default place); the other new cards go at the end.
+     */
+    fun reconcileOrder(saved: List<String>): List<String> {
+        val keys = all.map { it.first }
+        val known = saved.filter { it in keys }.distinct()
+        val withNew = known + keys.filter { it !in known && it != WARNING }
+        return if (WARNING in known) withNew
+        else com.rubenrups.launcher.notifications.RoadWarning.place(withNew + WARNING, WARNING, NAVIGATION, below = false)
+    }
 
     /** Default order, and the names shown in settings. */
     val all: List<Pair<String, String>> = listOf(
@@ -62,6 +75,7 @@ object DashboardModules {
         GLUCOSE to "Glucose",
         MEDIA to "Media player",
         VOLUME to "Volume",
+        WARNING to "Road warning",
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
@@ -165,6 +179,10 @@ data class LauncherSettings(
     val drawerSort: String = DrawerSort.A_Z,
     val drawerFolderSort: String = DrawerSort.A_Z,
     val drawerFoldersPosition: String = DrawerSort.FOLDERS_TOP,
+    /** Drawer folders open as a popup (true) or expand inline in the list layout (false). */
+    val drawerFolderPopup: Boolean = true,
+    /** With inline folders: every folder starts expanded when the drawer opens. */
+    val drawerInlineAlwaysOpen: Boolean = false,
     /** Remember which app you pick for each search and show those first (see [SearchLearning]). */
     val learnSearches: Boolean = true,
     val searchPicks: Map<String, Map<String, Int>> = emptyMap(),
@@ -274,6 +292,10 @@ data class LauncherSettings(
     val dashboardHidden: Set<String> = emptySet(),
     /** [DashboardModules] keys shown at half width; neighbouring half cards share a row. */
     val dashboardHalf: Set<String> = emptySet(),
+    /** [DashboardModules] keys whose title row is switched off ("Show card title"); stored as the hidden ones so titles default on. */
+    val dashboardTitleHidden: Set<String> = emptySet(),
+    /** [DashboardModules] keys whose "Hide card when empty" differs from [CardDisplay.hideWhenEmptyDefault]. */
+    val dashboardEmptyFlipped: Set<String> = emptySet(),
     /** The order of the car-mode cards ([DashboardModules] keys); missing ones are added at the end. */
     val dashboardOrder: List<String> = DashboardModules.all.map { it.first },
     /** Keep the screen on while car mode is open. */
@@ -362,6 +384,10 @@ data class LauncherSettings(
     /** The radio card: big preset tiles that play a pinned public stream. */
     val carRadioOn: Boolean = false,
     val carRadioPresets: List<RadioPreset> = RadioPresets.defaults,
+    /** The road-warning strip (Maps incidents): on/off, below the navigation card instead of above, and the editable keywords. */
+    val carWarnOn: Boolean = true,
+    val carWarnBelow: Boolean = false,
+    val carWarnKeywords: String = "",
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -592,6 +618,8 @@ class LauncherPrefs(context: Context) {
         carVolumeMute = prefs.getBoolean(KEY_CAR_VOLUME_MUTE, true),
         carVolumeRing = prefs.getBoolean(KEY_CAR_VOLUME_RING, false),
         folderPopupOnHome = prefs.getBoolean(KEY_FOLDER_POPUP, true),
+        drawerFolderPopup = prefs.getBoolean(KEY_DRAWER_FOLDER_POPUP, true),
+        drawerInlineAlwaysOpen = prefs.getBoolean(KEY_DRAWER_INLINE_ALWAYS_OPEN, false),
         swipeLeftApp = prefs.getString(KEY_SWIPE_LEFT, "").orEmpty(),
         swipeRightApp = prefs.getString(KEY_SWIPE_RIGHT, "").orEmpty(),
         doubleTapAction = prefs.getString(KEY_DOUBLE_TAP, "").orEmpty(),
@@ -611,9 +639,11 @@ class LauncherPrefs(context: Context) {
         dashboardOpacity = prefs.getInt(KEY_DASHBOARD_OPACITY, 100),
         launchAnimation = prefs.getBoolean(KEY_LAUNCH_ANIMATION, true),
         dashboardHalf = prefs.getString(KEY_DASH_HALF, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
+        dashboardTitleHidden = prefs.getString(KEY_DASH_TITLE_HIDDEN, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
+        dashboardEmptyFlipped = prefs.getString(KEY_DASH_EMPTY_FLIPPED, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
         dashboardHidden = prefs.getString(KEY_DASH_HIDDEN, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.toSet(),
         dashboardOrder = prefs.getString(KEY_DASH_ORDER, "").orEmpty().split(SEPARATOR).filter { it.isNotBlank() }
-            .let { saved -> saved.filter { k -> DashboardModules.all.any { it.first == k } } + DashboardModules.all.map { it.first }.filter { it !in saved } },
+            .let(DashboardModules::reconcileOrder),
         keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
         carAutoScrollTop = prefs.getBoolean(KEY_CAR_AUTO_SCROLL, false),
         carAutoScrollSeconds = prefs.getInt(KEY_CAR_AUTO_SCROLL_SECONDS, 15).coerceIn(3, 120),
@@ -674,6 +704,9 @@ class LauncherPrefs(context: Context) {
                 prefs.getString(KEY_CAR_RADIO_URL + i, RadioPresets.defaults[i].url).orEmpty(),
             )
         }),
+        carWarnOn = prefs.getBoolean(KEY_CAR_WARN_ON, true),
+        carWarnBelow = prefs.getBoolean(KEY_CAR_WARN_BELOW, false),
+        carWarnKeywords = prefs.getString(KEY_CAR_WARN_KEYWORDS, "").orEmpty(),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -787,6 +820,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_VOLUME_MUTE, s.carVolumeMute)
             .putBoolean(KEY_CAR_VOLUME_RING, s.carVolumeRing)
             .putBoolean(KEY_FOLDER_POPUP, s.folderPopupOnHome)
+            .putBoolean(KEY_DRAWER_FOLDER_POPUP, s.drawerFolderPopup)
+            .putBoolean(KEY_DRAWER_INLINE_ALWAYS_OPEN, s.drawerInlineAlwaysOpen)
             .putString(KEY_SWIPE_LEFT, s.swipeLeftApp)
             .putString(KEY_SWIPE_RIGHT, s.swipeRightApp)
             .putString(KEY_DOUBLE_TAP, s.doubleTapAction)
@@ -807,6 +842,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_LAUNCH_ANIMATION, s.launchAnimation)
             .putString(KEY_DASH_HIDDEN, s.dashboardHidden.joinToString(SEPARATOR))
             .putString(KEY_DASH_HALF, s.dashboardHalf.joinToString(SEPARATOR))
+            .putString(KEY_DASH_TITLE_HIDDEN, s.dashboardTitleHidden.joinToString(SEPARATOR))
+            .putString(KEY_DASH_EMPTY_FLIPPED, s.dashboardEmptyFlipped.joinToString(SEPARATOR))
             .putString(KEY_DASH_ORDER, s.dashboardOrder.joinToString(SEPARATOR))
             .putBoolean(KEY_KEEP_SCREEN_ON, s.keepScreenOn)
             .putBoolean(KEY_CAR_AUTO_SCROLL, s.carAutoScrollTop)
@@ -863,6 +900,9 @@ class LauncherPrefs(context: Context) {
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
             .putBoolean(KEY_CAR_RADIO_ON, s.carRadioOn)
             .also { e -> RadioPresets.normalize(s.carRadioPresets).forEachIndexed { i, p -> e.putString(KEY_CAR_RADIO_LABEL + i, p.label).putString(KEY_CAR_RADIO_URL + i, p.url) } }
+            .putBoolean(KEY_CAR_WARN_ON, s.carWarnOn)
+            .putBoolean(KEY_CAR_WARN_BELOW, s.carWarnBelow)
+            .putString(KEY_CAR_WARN_KEYWORDS, s.carWarnKeywords)
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1071,6 +1111,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_MEDIA_SEEK = "car_media_seek"
         const val KEY_CAR_NOTIFS = "car_notifications"
         const val KEY_FOLDER_POPUP = "folder_popup_on_home"
+        const val KEY_DRAWER_FOLDER_POPUP = "drawer_folder_popup"
+        const val KEY_DRAWER_INLINE_ALWAYS_OPEN = "drawer_inline_always_open"
         const val KEY_SWIPE_LEFT = "swipe_left_app"
         const val KEY_SWIPE_RIGHT = "swipe_right_app"
         const val KEY_DOUBLE_TAP = "double_tap_action"
@@ -1091,6 +1133,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_LAUNCH_ANIMATION = "launch_animation"
         const val KEY_DASH_HIDDEN = "dashboard_hidden"
         const val KEY_DASH_HALF = "dashboard_half"
+        const val KEY_DASH_TITLE_HIDDEN = "dashboard_title_hidden"
+        const val KEY_DASH_EMPTY_FLIPPED = "dashboard_empty_flipped"
         const val KEY_DASH_ORDER = "dashboard_order"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_CAR_AUTO_SCROLL = "car_auto_scroll_top"
@@ -1164,6 +1208,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_RADIO_ON = "car_radio_on"
         const val KEY_CAR_RADIO_LABEL = "car_radio_label_"
         const val KEY_CAR_RADIO_URL = "car_radio_url_"
+        const val KEY_CAR_WARN_ON = "car_warn_on"
+        const val KEY_CAR_WARN_BELOW = "car_warn_below"
+        const val KEY_CAR_WARN_KEYWORDS = "car_warn_keywords"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"

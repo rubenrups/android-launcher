@@ -1534,7 +1534,7 @@ private fun folderPreview(entry: FolderEntry): String {
 /** An app inside an expanded favourites folder; indented under its folder row. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderChildRow(
+internal fun FolderChildRow(
     app: AppInfo,
     isFavourite: Boolean,
     settings: LauncherSettings,
