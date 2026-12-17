@@ -121,101 +121,107 @@ private fun ProfileEditor(
     Group {
         NavRow("‹ All profiles") { onBack() }
     }
-    Group("Name") {
-        Field(profile.name, "Profile name") { v -> change { it.copy(name = v) } }
-        SwitchRow(
-            "Use this profile now",
-            settings.profileManual == profile.id,
-            subtitle = if (isActive) "It is on" else "Switches it on by hand; it stays on until you switch again",
-        ) { on -> viewModel.update { it.copy(profileManual = if (on) profile.id else "") } }
-    }
-    Group("Switches on") {
-        ProfileTrigger.entries.forEach { trigger ->
-            ChoiceRow(trigger.label, selected = profile.trigger == trigger) { change { it.copy(trigger = trigger) } }
+    Section("PROFILES/edit/name") {
+        Group("Name") {
+            Field(profile.name, "Profile name") { v -> change { it.copy(name = v) } }
+            SwitchRow(
+                "Use this profile now",
+                settings.profileManual == profile.id,
+                subtitle = if (isActive) "It is on" else "Switches it on by hand; it stays on until you switch again",
+            ) { on -> viewModel.update { it.copy(profileManual = if (on) profile.id else "") } }
         }
-        when (profile.trigger) {
-            ProfileTrigger.TIME -> {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ProfileDays.forEach { (day, label) ->
-                        val on = day in profile.days
-                        Text(
-                            label,
-                            color = if (on) Color(0xFF14181B) else Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(if (on) Color.White else Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
-                                .clickable { change { it.copy(days = if (on) it.days - day else it.days + day) } }
-                                .padding(vertical = 10.dp),
-                            textAlign = TextAlign.Center,
-                        )
+        Group("Switches on") {
+            ProfileTrigger.entries.forEach { trigger ->
+                ChoiceRow(trigger.label, selected = profile.trigger == trigger) { change { it.copy(trigger = trigger) } }
+            }
+            when (profile.trigger) {
+                ProfileTrigger.TIME -> {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ProfileDays.forEach { (day, label) ->
+                            val on = day in profile.days
+                            Text(
+                                label,
+                                color = if (on) Color(0xFF14181B) else Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(if (on) Color.White else Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+                                    .clickable { change { it.copy(days = if (on) it.days - day else it.days + day) } }
+                                    .padding(vertical = 10.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
+                    SliderRow("From", formatMinutes(profile.startMin), profile.startMin / 30f, 0f..47f) { v -> change { it.copy(startMin = v.toInt() * 30) } }
+                    SliderRow("Until", formatMinutes(profile.endMin), profile.endMin / 30f, 0f..47f) { v -> change { it.copy(endMin = v.toInt() * 30) } }
+                    Hint("A window that ends before it starts (22:00 until 06:00) runs overnight.")
                 }
-                SliderRow("From", formatMinutes(profile.startMin), profile.startMin / 30f, 0f..47f) { v -> change { it.copy(startMin = v.toInt() * 30) } }
-                SliderRow("Until", formatMinutes(profile.endMin), profile.endMin / 30f, 0f..47f) { v -> change { it.copy(endMin = v.toInt() * 30) } }
-                Hint("A window that ends before it starts (22:00 until 06:00) runs overnight.")
+                ProfileTrigger.BLUETOOTH -> {
+                    NavRow("Device", profile.bluetoothName.ifBlank { "None chosen" }) { chooseDevice() }
+                    Hint("Switches on while this device is connected. Only connections made while the launcher was installed are seen.")
+                }
+                ProfileTrigger.CHARGING -> Hint("Switches on while the phone is plugged in or on a wireless charger.")
+                ProfileTrigger.MANUAL -> Hint("Never switches on by itself.")
             }
-            ProfileTrigger.BLUETOOTH -> {
-                NavRow("Device", profile.bluetoothName.ifBlank { "None chosen" }) { chooseDevice() }
-                Hint("Switches on while this device is connected. Only connections made while the launcher was installed are seen.")
+            Hint("If more than one automatic profile matches, the first one in the list wins. A profile you switch on by hand beats them all.")
+        }
+    }
+    Section("PROFILES/edit/content") {
+        Group("Favourites") {
+            SwitchRow(
+                "Own favourites",
+                profile.ownFavourites,
+                subtitle = "${profile.favourites.size} saved. While this profile is on, adding, removing and reordering favourites changes this list.",
+            ) { on -> change { it.copy(ownFavourites = on) } }
+        }
+        Group("Apps to hide") {
+            val chosen = installed.filter { it.key in profile.hiddenApps }.sortedBy { it.label.lowercase() }
+            chosen.forEach { app ->
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(app.label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        "Remove",
+                        color = Accent,
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { change { it.copy(hiddenApps = it.hiddenApps - app.key) } }.padding(12.dp),
+                    )
+                }
             }
-            ProfileTrigger.CHARGING -> Hint("Switches on while the phone is plugged in or on a wireless charger.")
-            ProfileTrigger.MANUAL -> Hint("Never switches on by itself.")
+            NavRow("Choose apps") { pickingHidden = true }
+            Hint("Hidden from the home screen, the drawer and search while this profile is on. Nothing is uninstalled.")
         }
-        Hint("If more than one automatic profile matches, the first one in the list wins. A profile you switch on by hand beats them all.")
     }
-    Group("Favourites") {
-        SwitchRow(
-            "Own favourites",
-            profile.ownFavourites,
-            subtitle = "${profile.favourites.size} saved. While this profile is on, adding, removing and reordering favourites changes this list.",
-        ) { on -> change { it.copy(ownFavourites = on) } }
-    }
-    Group("Apps to hide") {
-        val chosen = installed.filter { it.key in profile.hiddenApps }.sortedBy { it.label.lowercase() }
-        chosen.forEach { app ->
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(app.label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text(
-                    "Remove",
-                    color = Accent,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clickable { change { it.copy(hiddenApps = it.hiddenApps - app.key) } }.padding(12.dp),
-                )
+    Section("PROFILES/edit/while") {
+        Group("Gestures and car mode") {
+            SwitchRow(
+                "Own gestures",
+                profile.gestures != null,
+                subtitle = "Swipes, taps and hold on the home screen and in car mode. Starts as a copy of the normal ones.",
+            ) { on ->
+                change { it.copy(gestures = if (on) settings.gestureSet() else null) }
             }
+            SwitchRow(
+                "Own car mode layout",
+                profile.car != null,
+                subtitle = "Which cards show, their order and width, and the quick-launch apps. Starts as a copy of the normal layout.",
+            ) { on ->
+                change { it.copy(car = if (on) settings.carLayout() else null) }
+            }
+            Hint(
+                "To change them, switch this profile on, then open Settings → Gestures or Settings → Car mode (or hold a car " +
+                    "card): while the profile is on, those edits go to the profile. One gesture must always stay on Home menu or " +
+                    "Launcher settings, in every profile."
+            )
         }
-        NavRow("Choose apps") { pickingHidden = true }
-        Hint("Hidden from the home screen, the drawer and search while this profile is on. Nothing is uninstalled.")
-    }
-    Group("Gestures and car mode") {
-        SwitchRow(
-            "Own gestures",
-            profile.gestures != null,
-            subtitle = "Swipes, taps and hold on the home screen and in car mode. Starts as a copy of the normal ones.",
-        ) { on ->
-            change { it.copy(gestures = if (on) settings.gestureSet() else null) }
-        }
-        SwitchRow(
-            "Own car mode layout",
-            profile.car != null,
-            subtitle = "Which cards show, their order and width, and the quick-launch apps. Starts as a copy of the normal layout.",
-        ) { on ->
-            change { it.copy(car = if (on) settings.carLayout() else null) }
-        }
-        Hint(
-            "To change them, switch this profile on, then open Settings → Gestures or Settings → Car mode (or hold a car " +
-                "card): while the profile is on, those edits go to the profile. One gesture must always stay on Home menu or " +
-                "Launcher settings, in every profile."
-        )
-    }
-    Group("Home screen while it is on") {
-        SwitchRow("Hide the clock", profile.hideClock) { v -> change { it.copy(hideClock = v) } }
-        SwitchRow("Hide notifications", profile.hideNotifications) { v -> change { it.copy(hideNotifications = v) } }
-        SwitchRow("Hide the media player", profile.hideMedia) { v -> change { it.copy(hideMedia = v) } }
-        SwitchRow("Hide the recent apps row", profile.hideRecents) { v -> change { it.copy(hideRecents = v) } }
-        SwitchRow("Open car mode", profile.openCar, subtitle = "Opens when the profile switches on, closes when it ends") { v ->
-            change { it.copy(openCar = v) }
+        Group("Home screen while it is on") {
+            SwitchRow("Hide the clock", profile.hideClock) { v -> change { it.copy(hideClock = v) } }
+            SwitchRow("Hide notifications", profile.hideNotifications) { v -> change { it.copy(hideNotifications = v) } }
+            SwitchRow("Hide the media player", profile.hideMedia) { v -> change { it.copy(hideMedia = v) } }
+            SwitchRow("Hide the recent apps row", profile.hideRecents) { v -> change { it.copy(hideRecents = v) } }
+            SwitchRow("Open car mode", profile.openCar, subtitle = "Opens when the profile switches on, closes when it ends") { v ->
+                change { it.copy(openCar = v) }
+            }
         }
     }
     Group {
