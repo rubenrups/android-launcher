@@ -126,13 +126,24 @@ class LauncherNotificationService : NotificationListenerService() {
     private fun StatusBarNotification.isTransport() =
         notification.category == Notification.CATEGORY_TRANSPORT
 
+    /** The first action that takes free-form typed text (a direct reply); null when the app offers none. */
+    private fun StatusBarNotification.replyAction(): ReplyAction? {
+        val actions = notification.actions ?: return null
+        for (action in actions) {
+            val intent = action.actionIntent ?: continue
+            val input = action.remoteInputs?.firstOrNull { it.allowFreeFormInput } ?: continue
+            return ReplyAction(intent, input)
+        }
+        return null
+    }
+
     private fun StatusBarNotification.toItem(): NotificationItem? {
         val extras = notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return null
         val autoCancel = notification.flags and Notification.FLAG_AUTO_CANCEL != 0
-        return NotificationItem(key, packageName, title, text, notification.contentIntent, postTime, autoCancel)
+        return NotificationItem(key, packageName, title, text, notification.contentIntent, postTime, autoCancel, replyAction())
     }
 
     private fun activeSessions(): List<MediaController> =
