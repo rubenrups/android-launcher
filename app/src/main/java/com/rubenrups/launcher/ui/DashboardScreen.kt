@@ -108,6 +108,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
+import com.rubenrups.launcher.notifications.NavEta
 import com.rubenrups.launcher.notifications.NavigationState
 import com.rubenrups.launcher.notifications.NotificationItem
 import com.rubenrups.launcher.notifications.NotificationStore
@@ -146,6 +147,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val notifications by NotificationStore.notifications.collectAsStateWithLifecycle()
     val listenerConnected by NotificationStore.listenerConnected.collectAsStateWithLifecycle()
     val navigation by NotificationStore.navigation.collectAsStateWithLifecycle()
+    val eta by NotificationStore.eta.collectAsStateWithLifecycle()
     val battery = rememberBatteryPercent()
     val weather = rememberWeather(settings.showWeather, settings.weatherCity, settings.weatherFahrenheit)
     val nextEvent = rememberNextEvent(settings.showCalendar)
@@ -205,6 +207,8 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.DIE -> settings.carDieOn
             // Only while Maps has a warning up; with navigation hidden (e.g. the desk profile) it never shows.
             DashboardModules.WARNING -> warning != null
+            // Empty render while Maps navigation is off or its notification cannot be read.
+            DashboardModules.ETA -> eta != null
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context) && !collapsed(key, agenda.isEmpty())
             // Empty and connected: nothing to show, so the card stays out of the way (unless "Hide card when empty" is off).
@@ -244,6 +248,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.SPEEDO -> SpeedometerCard(settings)
             DashboardModules.DIE -> DeciderDieCard(viewModel, settings)
             DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
+            DashboardModules.ETA -> eta?.let { EtaStrip(it) }
             else -> Unit
         }
     }
@@ -351,6 +356,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
     DashboardModules.DIE -> "DASHBOARD" to "Decider die card"
     DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
+    DashboardModules.ETA -> "DASHBOARD" to "Cards, in order"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -1408,4 +1414,16 @@ private fun RoadWarningCard(item: NotificationItem) {
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
     }
+}
+
+/** One thin line, "Arrival 17:42 - +6 min", from the Google Maps notification. Late arrivals use the accent colour. */
+@Composable
+private fun EtaStrip(eta: NavEta) {
+    val half = LocalHalfCard.current
+    Text(
+        eta.line(),
+        color = if (eta.delayMin > 0) Accent else Color.White,
+        fontSize = if (half) 18.sp else 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.08f), CardShape).padding(horizontal = 16.dp, vertical = if (half) 8.dp else 10.dp),
+    )
 }
