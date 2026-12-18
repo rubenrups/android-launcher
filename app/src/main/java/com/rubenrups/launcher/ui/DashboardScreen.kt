@@ -1233,8 +1233,11 @@ private fun DeciderDieCard(viewModel: LauncherViewModel, settings: LauncherSetti
         scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 300f))
     }
     val accent = Accent
-    Card(
-        Modifier.pointerInput(mode) {
+    // The gestures live on a node INSIDE the card: Card() has an inner tap-consuming interceptor, and pointer input
+    // goes deepest-node-first, so a detector on the Card modifier would be starved of every tap.
+    Card {
+      Column(
+        Modifier.fillMaxWidth().pointerInput(mode) {
             detectTapGestures(
                 onTap = { trigger++ },
                 onLongPress = {
@@ -1243,7 +1246,7 @@ private fun DeciderDieCard(viewModel: LauncherViewModel, settings: LauncherSetti
                 },
             )
         },
-    ) {
+      ) {
         CardTitle("🎲 Decider · ${mode.label}")
         Box(Modifier.fillMaxWidth().padding(vertical = if (half) 4.dp else 12.dp), contentAlignment = Alignment.Center) {
             val text = shown
@@ -1265,6 +1268,7 @@ private fun DeciderDieCard(viewModel: LauncherViewModel, settings: LauncherSetti
             )
         }
         Text("Hold to switch: coin · d6 · d20", color = Color.White.copy(alpha = 0.5f), fontSize = if (half) 11.sp else 14.sp)
+      }
     }
 }
 
