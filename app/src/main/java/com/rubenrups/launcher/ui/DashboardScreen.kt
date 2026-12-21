@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import com.rubenrups.launcher.data.appSections
 import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
+import com.rubenrups.launcher.data.GeoFix
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.AgendaEvent
 import com.rubenrups.launcher.data.CardDisplay
