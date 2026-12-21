@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import com.rubenrups.launcher.data.appSections
 import com.rubenrups.launcher.data.CalendarReader
 import com.rubenrups.launcher.data.CallContact
+import com.rubenrups.launcher.data.GeoFix
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.AgendaEvent
 import com.rubenrups.launcher.data.CardDisplay
@@ -31,6 +32,7 @@ import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.DefrostEstimate
 import com.rubenrups.launcher.data.WeatherClient
 import com.rubenrups.launcher.data.SpeedSession
+import com.rubenrups.launcher.data.DieMode
 import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -48,6 +50,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
@@ -111,6 +114,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
+import com.rubenrups.launcher.notifications.NavEta
 import com.rubenrups.launcher.notifications.NavigationState
 import com.rubenrups.launcher.notifications.NotificationItem
 import com.rubenrups.launcher.notifications.NotificationStore
@@ -149,6 +153,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val notifications by NotificationStore.notifications.collectAsStateWithLifecycle()
     val listenerConnected by NotificationStore.listenerConnected.collectAsStateWithLifecycle()
     val navigation by NotificationStore.navigation.collectAsStateWithLifecycle()
+    val eta by NotificationStore.eta.collectAsStateWithLifecycle()
     val battery = rememberBatteryPercent()
     val weather = rememberWeather(settings.showWeather, settings.weatherCity, settings.weatherFahrenheit)
     val nextEvent = rememberNextEvent(settings.showCalendar)
@@ -191,6 +196,10 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val currentSettings by rememberUpdatedState(settings)
+    val currentViewModel by rememberUpdatedState(viewModel)
+    val currentOnClose by rememberUpdatedState(onClose)
+    val currentHaptics by rememberUpdatedState(haptics)
+    val currentContext by rememberUpdatedState(context)
 
     // The cards that currently have something to show, in the chosen order.
     // A layout saved before the warning card existed (profiles keep their own) still gets it, above navigation.
@@ -198,16 +207,19 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val collapsed = { key: String, empty: Boolean -> CardDisplay.collapses(key, empty, settings.dashboardEmptyFlipped) }
     // Read here (not inside the card) so an empty agenda can collapse; the card still gets its events from this list.
     val agenda = rememberAgenda(CalendarReader.hasPermission(context), settings.agendaCount, settings.agendaAllDay)
-    val visible = DashboardModules.reconcileOrder(settings.dashboardOrder).filter { key ->
+    val visibleNow = DashboardModules.reconcileOrder(settings.dashboardOrder).filter { key ->
         key !in settings.dashboardHidden && when (key) {
             DashboardModules.WEATHER -> hours.isNotEmpty()
             DashboardModules.RECENTS -> settings.topAppKeys(settings.carRecentsSource).isNotEmpty()
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            DashboardModules.DIE -> settings.carDieOn
             // Only while Maps has a warning up; with navigation hidden (e.g. the desk profile) it never shows.
             DashboardModules.WARNING -> warning != null
             DashboardModules.DEFROST -> settings.carDefrostOn
+            // Empty render while Maps navigation is off or its notification cannot be read.
+            DashboardModules.ETA -> eta != null
             // The calendar permission is asked for with the agenda or next-event switch in the home settings.
             DashboardModules.AGENDA -> CalendarReader.hasPermission(context) && !collapsed(key, agenda.isEmpty())
             // Empty and connected: nothing to show, so the card stays out of the way (unless "Hide card when empty" is off).
@@ -219,18 +231,24 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             else -> true
         }
     }
+    // Same list contents -> same instance, so the grid and slots below see an unchanged input when only an unrelated pref moved.
+    val visible = remember(visibleNow) { visibleNow }
     // Taps on empty cards and the hold menu both land on the group of settings that configures that card.
+    // One lambda instance per card (cached), so a card taking it as a parameter can be skipped when nothing else changed.
+    val openSettingsCache = remember(viewModel) { HashMap<String, () -> Unit>() }
     val openSettingsFor: (String) -> (() -> Unit) = { card ->
-        {
-            val (page, section) = settingsTargetFor(card)
-            viewModel.openSettings(page, section)
+        openSettingsCache.getOrPut(card) {
+            {
+                val (page, section) = settingsTargetFor(card)
+                viewModel.openSettings(page, section)
+            }
         }
     }
     val content: @Composable (String) -> Unit = { key ->
         when (key) {
             DashboardModules.GLUCOSE -> GlucoseCard(viewModel, openSettingsFor(key))
-            DashboardModules.MEDIA -> CarMediaCard(media, settings)
-            DashboardModules.VOLUME -> VolumeCard(settings)
+            DashboardModules.MEDIA -> CarMediaCard(media, settings.carMediaShowArt, settings.carMediaShowArtist, settings.carMediaShowAlbum, settings.carMediaSeekBar, settings.carMediaShowExtras)
+            DashboardModules.VOLUME -> VolumeCard(settings.carVolumeMute, settings.carVolumeRing)
             // While a route is active: the next turn. Otherwise: one-tap destinations.
             DashboardModules.NAVIGATION ->
                 navigation?.let { NavigationCard(it, big = true) } ?: NavigateCard(settings.destinations, openSettingsFor(key))
@@ -242,11 +260,13 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.CLOCK -> ClockCard()
             DashboardModules.RECENTS -> RecentAppsCard(viewModel, settings)
             DashboardModules.STATS -> StatTiles(battery, weather, nextEvent?.text)
-            DashboardModules.PARKED -> ParkedCard(viewModel, settings)
+            DashboardModules.PARKED -> ParkedCard(viewModel, settings.parkedSpot, settings.carParkedOn)
             DashboardModules.AGENDA -> AgendaCard(agenda)
-            DashboardModules.SPEEDO -> SpeedometerCard(settings)
+            DashboardModules.SPEEDO -> SpeedometerCard(settings.carSpeedoMph, settings.carSpeedoGauge, settings.carSpeedoMax)
+            DashboardModules.DIE -> DeciderDieCard(viewModel, settings.carDieMode)
             DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
             DashboardModules.DEFROST -> DefrostCard(settings)
+            DashboardModules.ETA -> eta?.let { EtaStrip(it) }
             else -> Unit
         }
     }
@@ -284,12 +304,12 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
                 onTaps = { count, _ ->
                     val s = currentSettings
                     when (count) {
-                        1 -> onClose()
+                        1 -> currentOnClose()
                         else -> {
                             val action = if (count == 2) s.carDoubleTapAction else s.carTripleTapAction
                             if (action.isNotBlank()) {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                runCarAction(action, viewModel, context)
+                                currentHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                runCarAction(action, currentViewModel, currentContext)
                             }
                         }
                     }
@@ -320,8 +340,8 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
                         else -> GestureActions.NONE
                     }
                     if (action.isNotBlank()) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        runCarAction(action, viewModel, context)
+                        currentHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        runCarAction(action, currentViewModel, currentContext)
                     }
                 }
             }
@@ -352,8 +372,10 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.DIE -> "DASHBOARD" to "Decider die card"
     DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
     DashboardModules.DEFROST -> "DASHBOARD" to "Defrost countdown card"
+    DashboardModules.ETA -> "DASHBOARD" to "Cards, in order"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
     DashboardModules.APPS -> "DASHBOARD" to "Quick launch apps"
@@ -652,10 +674,9 @@ private fun QuickSettingsCard(viewModel: LauncherViewModel) {
 
 /** Where the car was left: the saved spot with a walking route back, or how to get one saved. */
 @Composable
-private fun ParkedCard(viewModel: LauncherViewModel, settings: LauncherSettings) {
+private fun ParkedCard(viewModel: LauncherViewModel, spot: GeoFix?, parkedOn: Boolean) {
     val context = LocalContext.current
-    val spot = settings.parkedSpot
-    var permitted by remember(settings.carParkedOn) { mutableStateOf(hasLocationPermission(context)) }
+    var permitted by remember(parkedOn) { mutableStateOf(hasLocationPermission(context)) }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { result ->
         permitted = result.values.any { it }
     }
@@ -753,13 +774,13 @@ private fun AgendaCard(events: List<AgendaEvent>) {
 
 /** Media volume (and optionally the ringtone) with big minus and plus buttons, a slider, and a mute button. */
 @Composable
-private fun VolumeCard(settings: LauncherSettings) {
+private fun VolumeCard(showMute: Boolean, showRing: Boolean) {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(AudioManager::class.java) }
     Card {
         CardTitle("Volume")
-        VolumeRow("Media", AudioManager.STREAM_MUSIC, audio, settings.carVolumeMute, context.contentResolver)
-        if (settings.carVolumeRing) {
+        VolumeRow("Media", AudioManager.STREAM_MUSIC, audio, showMute, context.contentResolver)
+        if (showRing) {
             Spacer(Modifier.height(4.dp))
             VolumeRow("Ring", AudioManager.STREAM_RING, audio, showMute = false, resolver = context.contentResolver)
         }
@@ -838,7 +859,7 @@ private fun RowScope.QuickTile(icon: String, label: String, active: Boolean = fa
 
 /** A big media card for the car: large album art, large title, and big previous / play-pause / next buttons. */
 @Composable
-private fun CarMediaCard(media: MediaState?, settings: LauncherSettings) {
+private fun CarMediaCard(media: MediaState?, showArt: Boolean, showArtist: Boolean, showAlbum: Boolean, seekBar: Boolean, showExtras: Boolean) {
     if (media == null) {
         Card { Text("Nothing is playing", color = Color.White.copy(alpha = 0.6f), fontSize = 20.sp) }
         return
@@ -849,7 +870,7 @@ private fun CarMediaCard(media: MediaState?, settings: LauncherSettings) {
     val half = LocalHalfCard.current
     Card(onClick = { openMediaApp(context, media.controller) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            media.art?.takeIf { settings.carMediaShowArt }?.let { art ->
+            media.art?.takeIf { showArt }?.let { art ->
                 val picture = remember(art) { art.asImageBitmap() }
                 androidx.compose.foundation.Image(
                     bitmap = picture,
@@ -860,17 +881,17 @@ private fun CarMediaCard(media: MediaState?, settings: LauncherSettings) {
             }
             Column(Modifier.weight(1f)) {
                 Text(media.title, color = Color.White, fontSize = if (half) 17.sp else 24.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (settings.carMediaShowArtist && media.artist.isNotBlank()) {
+                if (showArtist && media.artist.isNotBlank()) {
                     Text(media.artist, color = Color.White.copy(alpha = 0.75f), fontSize = if (half) 13.sp else 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (settings.carMediaShowAlbum) {
+                if (showAlbum) {
                     mediaContextLine(media.album, media.playlist)?.let {
                         Text(it, color = Color.White.copy(alpha = 0.75f), fontSize = if (half) 13.sp else 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
-        if (settings.carMediaSeekBar) MediaSeekBar(media, big = !half)
+        if (seekBar) MediaSeekBar(media, big = !half)
         Spacer(Modifier.height(if (half) 8.dp else 14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             TransportButton(TransportKind.PREVIOUS, if (half) 44.dp else 72.dp, filled = false, description = "Previous track") { controls.skipToPrevious() }
@@ -882,7 +903,7 @@ private fun CarMediaCard(media: MediaState?, settings: LauncherSettings) {
             }
             TransportButton(TransportKind.NEXT, if (half) 44.dp else 72.dp, filled = false, description = "Next track") { controls.skipToNext() }
         }
-        if (settings.carMediaShowExtras && media.customActions.isNotEmpty()) {
+        if (showExtras && media.customActions.isNotEmpty()) {
             Spacer(Modifier.height(if (half) 6.dp else 10.dp))
             // The player's own extras (Spotify: shuffle, add to liked songs…), kept smaller than the main controls.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -1205,10 +1226,80 @@ private fun NotificationsCard(items: List<NotificationItem>, connected: Boolean,
  * is switched off after two minutes standing still and comes back on movement or when the launcher is reopened.
  */
 @Composable
-private fun SpeedometerCard(settings: LauncherSettings) {
+private fun DeciderDieCard(viewModel: LauncherViewModel, dieMode: String) {
+    val haptics = LocalHapticFeedback.current
+    val half = LocalHalfCard.current
+    val mode = DieMode.fromKey(dieMode)
+    var roll by remember { mutableStateOf<Int?>(null) }
+    var shown by remember { mutableStateOf<String?>(null) }
+    var rolling by remember { mutableStateOf(false) }
+    var trigger by remember { mutableIntStateOf(0) }
+    val spin = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    // A mode change clears the old result: a d20 "17" must not sit under the coin label.
+    LaunchedEffect(mode) { roll = null; shown = null; rolling = false }
+    LaunchedEffect(trigger) {
+        if (trigger == 0) return@LaunchedEffect
+        val result = mode.roll()
+        rolling = true
+        val tumble = launch {
+            spin.snapTo(0f)
+            spin.animateTo(720f, androidx.compose.animation.core.tween(650, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+        // Faces flick past while it tumbles, then the real result lands.
+        repeat(8) { shown = mode.face(mode.roll()); kotlinx.coroutines.delay(70) }
+        tumble.join()
+        roll = result
+        shown = mode.face(result)
+        rolling = false
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        scale.snapTo(1.25f)
+        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 300f))
+    }
+    val accent = Accent
+    // The gestures live on a node INSIDE the card: Card() has an inner tap-consuming interceptor, and pointer input
+    // goes deepest-node-first, so a detector on the Card modifier would be starved of every tap.
+    Card {
+      Column(
+        Modifier.fillMaxWidth().pointerInput(mode) {
+            detectTapGestures(
+                onTap = { trigger++ },
+                onLongPress = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.update { it.copy(carDieMode = mode.next().key) }
+                },
+            )
+        },
+      ) {
+        CardTitle("🎲 Decider · ${mode.label}")
+        Box(Modifier.fillMaxWidth().padding(vertical = if (half) 4.dp else 12.dp), contentAlignment = Alignment.Center) {
+            val text = shown
+            val big = mode == DieMode.COIN
+            Text(
+                text ?: "Tap to roll",
+                color = if (text == null) Color.White.copy(alpha = 0.6f) else if (rolling) Color.White.copy(alpha = 0.8f) else accent,
+                fontSize = when {
+                    text == null -> if (half) 20.sp else 32.sp
+                    big -> if (half) 40.sp else 72.sp
+                    else -> if (half) 72.sp else 140.sp
+                },
+                fontWeight = FontWeight.Light, maxLines = 1,
+                modifier = Modifier.graphicsLayer {
+                    rotationZ = if (rolling) spin.value else 0f
+                    scaleX = scale.value
+                    scaleY = scale.value
+                },
+            )
+        }
+        Text("Hold to switch: coin · d6 · d20", color = Color.White.copy(alpha = 0.5f), fontSize = if (half) 11.sp else 14.sp)
+      }
+    }
+}
+
+@Composable
+private fun SpeedometerCard(mph: Boolean, showGauge: Boolean, max: Int) {
     val context = LocalContext.current
     val half = LocalHalfCard.current
-    val mph = settings.carSpeedoMph
     var permitted by remember { mutableStateOf(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
     var resumed by remember { mutableStateOf(true) }
     var asleep by remember { mutableStateOf(false) }
@@ -1262,7 +1353,7 @@ private fun SpeedometerCard(settings: LauncherSettings) {
         onDispose { if (sensors != null && motion != null) runCatching { sensors.cancelTriggerSensor(listener, motion) } }
     }
 
-    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+    val ask = rememberPermissionAsk { granted ->
         permitted = granted
     }
     val accent = Accent
@@ -1270,8 +1361,9 @@ private fun SpeedometerCard(settings: LauncherSettings) {
     Card {
         CardTitle("🚗 Speed")
         if (!permitted) {
+            val denied = ask.isPermanentlyDenied(android.Manifest.permission.ACCESS_FINE_LOCATION)
             Text(
-                "＋ Allow precise location to show your speed",
+                if (denied) "⚙ Location was denied. Tap to open Settings and allow precise location" else "＋ Allow precise location to show your speed",
                 color = accent, fontSize = if (half) 15.sp else 18.sp,
                 modifier = Modifier.clickable { ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }.padding(vertical = 10.dp),
             )
@@ -1284,8 +1376,8 @@ private fun SpeedometerCard(settings: LauncherSettings) {
                 )
                 Text(unit, color = Color.White.copy(alpha = 0.7f), fontSize = if (half) 14.sp else 24.sp, modifier = Modifier.padding(start = 8.dp, bottom = if (half) 12.dp else 22.dp))
             }
-            if (settings.carSpeedoGauge) {
-                val fraction = SpeedoGauge.fraction(speed, mph, settings.carSpeedoMax)
+            if (showGauge) {
+                val fraction = SpeedoGauge.fraction(speed, mph, max)
                 Canvas(Modifier.fillMaxWidth().height(if (half) 8.dp else 14.dp).padding(top = 2.dp)) {
                     val stroke = size.height
                     val cap = androidx.compose.ui.graphics.StrokeCap.Round
@@ -1389,3 +1481,11 @@ private fun lastKnownLocation(context: android.content.Context): android.locatio
     return manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
         .maxByOrNull { it.time }
 }
+/** One thin line, "Arrival 17:42 - +6 min", from the Google Maps notification. Late arrivals use the accent colour. */
+private fun EtaStrip(eta: NavEta) {
+    Text(
+        eta.line(),
+        color = if (eta.delayMin > 0) Accent else Color.White,
+        fontSize = if (half) 18.sp else 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.08f), CardShape).padding(horizontal = 16.dp, vertical = if (half) 8.dp else 10.dp),
+    )
