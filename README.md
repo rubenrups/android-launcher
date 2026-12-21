@@ -154,3 +154,51 @@ media, tap "Enable notification access" on the home screen and grant access.
 | `notifications/` | Listener service and the `NotificationStore` bridge to the UI |
 | `LauncherViewModel` | UI state: favourites, drawer open/closed |
 | `ui/` | `HomeScreen`, `AppDrawer` (with scrubber), theme |
+
+## Privacy, permissions and trust
+
+This section describes current behaviour. It documents; it changes nothing.
+
+### What leaves the device
+
+There is **no telemetry and no analytics** of any kind: no crash reporter, no tracking IDs, no third-party SDKs that phone home. The only network traffic is the optional features below, each off until you switch it on (the update check excepted, see below).
+
+| Feature | Host | What is sent |
+| --- | --- | --- |
+| Weather (optional) | `geocoding-api.open-meteo.com`, `api.open-meteo.com` | The city name you typed (geocoding), then the resulting latitude / longitude (forecast) |
+| Currency conversion in search | `api.frankfurter.app` | A rate lookup for the currencies you typed |
+| Update check and download | `api.github.com` (release list and assets) | A request for the repository's releases. An optional GitHub personal access token (set in Settings) is sent as the auth header only to GitHub |
+| Glucose (opt-in) | `libreview.io` (LibreLinkUp) | Your LibreLinkUp follower login, to fetch the current value and trend |
+| Web search from the drawer | your browser / search engine | Only when you tap the web-search entry; the query is handed to the browser |
+
+### Permissions
+
+Every permission below is either requested at runtime when you switch on the feature that needs it, or is a special access you grant by hand in Android settings. Nothing is used until then.
+
+| Permission / access | Used for | How it is gated |
+| --- | --- | --- |
+| `READ_CALENDAR` | Agenda (next events on home and in car mode) | Runtime prompt when Agenda is switched on |
+| `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | Parked-car and speed cards | Runtime prompt; read only while the launcher is on screen |
+| `CALL_PHONE` | Call card buttons in car mode | Runtime prompt when you use a call button |
+| `SYSTEM_ALERT_WINDOW` (display over other apps) | Starting car mode from the background | Special access, granted by hand in Android settings; optional |
+| `BLUETOOTH`, `BLUETOOTH_CONNECT` | Open car mode / switch profile on a chosen Bluetooth device, parked-car detection | Runtime prompt (Android 12+) when you pick a device |
+| `ACCESS_NOTIFICATION_POLICY` | Priority-only do-not-disturb while driving, DND gesture | Special access, granted by hand; optional |
+| Notification listener | Notifications card, badges, media controls, navigation card | Special access, granted by hand ("Enable notification access") |
+| Accessibility service | Lock phone, recent apps, quick settings, power menu, screenshot gestures only. No events are read and no screen content is accessed | Off until you enable it in Android accessibility settings; optional |
+| `REQUEST_INSTALL_PACKAGES` | Installing launcher updates | "Install unknown apps" is allowed once by hand; Android still asks you to confirm each install |
+| `REQUEST_DELETE_PACKAGES` | Uninstall from the long-press menu | Android confirms each uninstall |
+| `QUERY_ALL_PACKAGES` | A launcher has to list every installed app | Manifest-level; no data is sent anywhere |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | The network features above; skipping big downloads on mobile data | Manifest-level |
+| `EXPAND_STATUS_BAR` | Opening the notification shade from a gesture | Manifest-level |
+
+### Self-update trust
+
+Updates are downloaded from the **GitHub release assets** of this repository and installed through Android's package installer, which you confirm. Android only accepts an update signed by the **same signing key** as the installed app, so a file from anywhere else, or one signed with another key, is rejected by the installer. The trust therefore rests on two things: control of this GitHub repository's releases and of the release signing key (see Build). Who may merge to `main` and who may run the publish job are GitHub repository settings (branch protection, environment gating) that belong to the repository owner; this README does not change them.
+
+### Backups
+
+Backups are written to a **folder you choose** (Android's storage access framework), including the automatic ones. By default, saved places, call contacts and Bluetooth device addresses are stored **unencrypted** in the backup file. They are encrypted only if you set a **backup password**. Keep backup folders somewhere you trust, or set a password.
+
+### LibreLinkUp credentials
+
+The LibreLinkUp login is stored on the device, encrypted with an Android Keystore key (AES-GCM). It is excluded from Android's own backups. It is included in the launcher's own backup file only when a backup password is set (then it is encrypted with it). Whether to keep this on the device at all is an open owner decision; this is the current behaviour.
