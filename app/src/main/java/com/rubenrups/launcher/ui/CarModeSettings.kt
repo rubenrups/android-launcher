@@ -69,11 +69,11 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
     val bluetoothOk = remember(refresh) { hasBluetoothPermission(context) }
     var chooseDevices by remember { mutableStateOf(false) }
 
-    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val bluetoothPermission = rememberPermissionAsk { granted ->
         if (granted) viewModel.update { it.copy(carAutoBluetooth = true) }
         refresh++
     }
-    val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val callPermission = rememberPermissionAsk { granted ->
         viewModel.update { it.copy(callDirect = granted) }
         refresh++
     }
