@@ -87,6 +87,10 @@ object NotificationStore {
     private val _navigation = MutableStateFlow<NavigationState?>(null)
     val navigation: StateFlow<NavigationState?> = _navigation.asStateFlow()
 
+    /** Arrival and delay from the Google Maps navigation notification; null when navigation is off or unreadable. */
+    private val _eta = MutableStateFlow<NavEta?>(null)
+    val eta: StateFlow<NavEta?> = _eta.asStateFlow()
+
     /** False until the user grants notification access and the system binds our service. */
     private val _listenerConnected = MutableStateFlow(false)
     val listenerConnected: StateFlow<Boolean> = _listenerConnected.asStateFlow()
@@ -101,6 +105,7 @@ object NotificationStore {
 
     internal fun setNotifications(items: List<NotificationItem>) { _notifications.value = items }
     internal fun setNavigation(state: NavigationState?) { _navigation.value = state }
+    internal fun setEta(eta: NavEta?) { _eta.value = eta }
     internal fun setMedia(state: MediaState?) { _media.value = state }
     internal fun setConnected(connected: Boolean) { _listenerConnected.value = connected }
 }

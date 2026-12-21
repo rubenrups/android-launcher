@@ -87,12 +87,14 @@ data class GestureSet(
     }
 }
 
-/** The car-mode cards (order, hidden, half width) and the quick-launch apps. */
+/** The car-mode cards (order, hidden, half width, per-card display options) and the quick-launch apps. */
 data class CarLayout(
     val order: List<String>,
     val hidden: Set<String>,
     val half: Set<String>,
     val apps: List<String>,
+    val titleHidden: Set<String> = emptySet(),
+    val emptyFlipped: Set<String> = emptySet(),
 )
 
 fun LauncherSettings.gestureSet() = GestureSet(
@@ -109,9 +111,12 @@ fun LauncherSettings.withGestures(g: GestureSet) = copy(
     carDoubleTapAction = g.carDouble, carTripleTapAction = g.carTriple,
 )
 
-fun LauncherSettings.carLayout() = CarLayout(dashboardOrder, dashboardHidden, dashboardHalf, carApps)
+fun LauncherSettings.carLayout() = CarLayout(dashboardOrder, dashboardHidden, dashboardHalf, carApps, dashboardTitleHidden, dashboardEmptyFlipped)
 
-fun LauncherSettings.withCarLayout(c: CarLayout) = copy(dashboardOrder = c.order, dashboardHidden = c.hidden, dashboardHalf = c.half, carApps = c.apps)
+fun LauncherSettings.withCarLayout(c: CarLayout) = copy(
+    dashboardOrder = c.order, dashboardHidden = c.hidden, dashboardHalf = c.half, carApps = c.apps,
+    dashboardTitleHidden = c.titleHidden, dashboardEmptyFlipped = c.emptyFlipped,
+)
 
 /** Whether [now] falls inside the days and hours, which may run past midnight (22:00-06:00 belongs to the day it started). */
 fun scheduleActive(days: Set<Int>, startMin: Int, endMin: Int, now: Calendar = Calendar.getInstance()): Boolean {
@@ -232,7 +237,8 @@ object ProfileCodec {
                             put(
                                 "car",
                                 JSONObject().put("order", JSONArray(c.order)).put("hidden", JSONArray(c.hidden.toList()))
-                                    .put("half", JSONArray(c.half.toList())).put("apps", JSONArray(c.apps)),
+                                    .put("half", JSONArray(c.half.toList())).put("apps", JSONArray(c.apps))
+                                    .put("titleHidden", JSONArray(c.titleHidden.toList())).put("emptyFlipped", JSONArray(c.emptyFlipped.toList())),
                             )
                         }
                     },
@@ -279,7 +285,7 @@ object ProfileCodec {
                         val saved = list("order")
                         val order = saved.filter { k -> DashboardModules.all.any { it.first == k } } +
                             DashboardModules.all.map { it.first }.filter { it !in saved }
-                        CarLayout(order, list("hidden").toSet(), list("half").toSet(), list("apps"))
+                        CarLayout(order, list("hidden").toSet(), list("half").toSet(), list("apps"), list("titleHidden").toSet(), list("emptyFlipped").toSet())
                     },
                 )
             }
