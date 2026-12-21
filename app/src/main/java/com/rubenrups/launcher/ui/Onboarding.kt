@@ -112,7 +112,7 @@ fun OnboardingScreen(viewModel: LauncherViewModel, onFinish: () -> Unit) {
     val calendarOk = remember(refresh) { CalendarReader.hasPermission(context) }
 
     val homeRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
-    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val calendarPermission = rememberPermissionAsk { granted ->
         if (granted) viewModel.update { it.copy(showCalendar = true) }
         refresh++
     }
