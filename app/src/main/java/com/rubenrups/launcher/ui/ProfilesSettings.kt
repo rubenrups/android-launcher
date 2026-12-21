@@ -109,7 +109,7 @@ private fun ProfileEditor(
     fun change(transform: (ContextProfile) -> ContextProfile) =
         viewModel.update { s -> s.copy(profiles = s.profiles.map { if (it.id == profile.id) transform(it) else it }) }
 
-    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val bluetoothPermission = rememberPermissionAsk { granted ->
         if (granted) pickingDevice = true
     }
     fun chooseDevice() {
