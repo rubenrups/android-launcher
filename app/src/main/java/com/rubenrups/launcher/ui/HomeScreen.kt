@@ -223,6 +223,7 @@ private fun HomeContent(
     var editMode by remember { mutableStateOf(false) }
     // Where a long-press landed; non-null while the home-screen menu is showing.
     var homeMenuAt by remember { mutableStateOf<Offset?>(null) }
+    var addMenuOpen by remember { mutableStateOf(false) }
     val listScroll = rememberScrollState()
     val pageScroll = rememberScrollState()
     val favouriteKeys = remember(favourites) { favourites.mapTo(HashSet()) { it.key } }
@@ -712,6 +713,7 @@ private fun HomeContent(
                         homeMenuAt = null
                         onOpenSettings()
                     })
+                    DropdownMenuItem(text = { Text("Add to home…") }, onClick = { addMenuOpen = true })
                     if (favourites.isNotEmpty()) {
                         DropdownMenuItem(text = { Text("Reorder favourites") }, onClick = {
                             homeMenuAt = null
@@ -741,22 +743,6 @@ private fun HomeContent(
                         homeMenuAt = null
                         viewModel.setDashboardOpen(true)
                     })
-                    VirtualApps.all.filter { it.key !in favouriteKeys }.forEach { button ->
-                        DropdownMenuItem(text = { Text("Add ${button.label} button") }, onClick = {
-                            homeMenuAt = null
-                            viewModel.addFavourite(button)
-                        })
-                    }
-                    HomeCards.all.filter { it.first !in settings.homeCards }.forEach { (cardKey, label) ->
-                        DropdownMenuItem(text = { Text("Add $label card") }, onClick = {
-                            homeMenuAt = null
-                            viewModel.addHomeCard(cardKey)
-                        })
-                    }
-                    DropdownMenuItem(text = { Text("Add widget") }, onClick = {
-                        homeMenuAt = null
-                        showWidgetPicker = true
-                    })
                     DropdownMenuItem(text = { Text("Change wallpaper") }, onClick = {
                         homeMenuAt = null
                         runCatching {
@@ -766,6 +752,28 @@ private fun HomeContent(
                             )
                         }
                     })
+                }
+                if (addMenuOpen) {
+                    // Nested from the same finger anchor; an outside tap closes the submenu and the menu with it.
+                    val addEntries = HomeMenu.addEntries(
+                        VirtualApps.all.map { it.key to it.label }, favouriteKeys, HomeCards.all, settings.homeCards,
+                    )
+                    DropdownMenu(expanded = true, onDismissRequest = { addMenuOpen = false; homeMenuAt = null }) {
+                        addEntries.forEach { entry ->
+                            DropdownMenuItem(text = { Text(entry.label) }, onClick = {
+                                addMenuOpen = false
+                                homeMenuAt = null
+                                when (entry) {
+                                    is AddToHomeEntry.Widget -> showWidgetPicker = true
+                                    is AddToHomeEntry.Button -> VirtualApps.byKey(entry.key)?.let { viewModel.addFavourite(it) }
+                                    is AddToHomeEntry.Card -> viewModel.addHomeCard(entry.key)
+                                }
+                            })
+                        }
+                        if (HomeMenu.isFull(addEntries)) {
+                            DropdownMenuItem(text = { Text("Home is full") }, enabled = false, onClick = {})
+                        }
+                    }
                 }
             }
         }
@@ -1534,7 +1542,7 @@ private fun folderPreview(entry: FolderEntry): String {
 /** An app inside an expanded favourites folder; indented under its folder row. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderChildRow(
+internal fun FolderChildRow(
     app: AppInfo,
     isFavourite: Boolean,
     settings: LauncherSettings,
