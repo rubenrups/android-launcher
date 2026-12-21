@@ -1336,7 +1336,7 @@ private fun SpeedometerCard(settings: LauncherSettings) {
         onDispose { if (sensors != null && motion != null) runCatching { sensors.cancelTriggerSensor(listener, motion) } }
     }
 
-    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+    val ask = rememberPermissionAsk { granted ->
         permitted = granted
     }
     val accent = Accent
@@ -1344,8 +1344,9 @@ private fun SpeedometerCard(settings: LauncherSettings) {
     Card {
         CardTitle("🚗 Speed")
         if (!permitted) {
+            val denied = ask.isPermanentlyDenied(android.Manifest.permission.ACCESS_FINE_LOCATION)
             Text(
-                "＋ Allow precise location to show your speed",
+                if (denied) "⚙ Location was denied. Tap to open Settings and allow precise location" else "＋ Allow precise location to show your speed",
                 color = accent, fontSize = if (half) 15.sp else 18.sp,
                 modifier = Modifier.clickable { ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }.padding(vertical = 10.dp),
             )
