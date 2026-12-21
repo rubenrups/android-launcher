@@ -222,4 +222,6 @@
     <string name="settings_screen_type_wifi_battery_bluetooth">Type wifi, battery, bluetooth…</string>
     <string name="settings_screen_contacts">Contacts</string>
     <string name="settings_screen_finds_people_by_name_asks">Finds people by name; asks for the Contacts permission</string>
+    <string name="dashboard_screen_location_was_denied_tap_to_open">⚙ Location was denied. Tap to open Settings and allow precise location</string>
+    <string name="settings_screen_location_was_denied_switching_this_on">Location was denied: switching this on opens Settings, where you can allow it</string>
 </resources>
