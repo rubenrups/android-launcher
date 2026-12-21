@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -172,7 +174,7 @@ private fun ProfileEditor(
             SwitchRow(
                 "Own favourites",
                 profile.ownFavourites,
-                subtitle = "${profile.favourites.size} saved. While this profile is on, adding, removing and reordering favourites changes this list.",
+                subtitle = stringResource(R.string.profiles_settings_saved_while_this_profile_is, profile.favourites.size),
             ) { on -> change { it.copy(ownFavourites = on) } }
         }
         Group("Apps to hide") {
@@ -181,7 +183,7 @@ private fun ProfileEditor(
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(app.label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     Text(
-                        "Remove",
+                        stringResource(R.string.profiles_settings_remove),
                         color = Accent,
                         fontSize = 13.sp,
                         modifier = Modifier.clickable { change { it.copy(hiddenApps = it.hiddenApps - app.key) } }.padding(12.dp),
@@ -197,14 +199,14 @@ private fun ProfileEditor(
             SwitchRow(
                 "Own gestures",
                 profile.gestures != null,
-                subtitle = "Swipes, taps and hold on the home screen and in car mode. Starts as a copy of the normal ones.",
+                subtitle = stringResource(R.string.profiles_settings_swipes_taps_and_hold_on),
             ) { on ->
                 change { it.copy(gestures = if (on) settings.gestureSet() else null) }
             }
             SwitchRow(
                 "Own car mode layout",
                 profile.car != null,
-                subtitle = "Which cards show, their order and width, and the quick-launch apps. Starts as a copy of the normal layout.",
+                subtitle = stringResource(R.string.profiles_settings_which_cards_show_their_order),
             ) { on ->
                 change { it.copy(car = if (on) settings.carLayout() else null) }
             }
@@ -215,11 +217,11 @@ private fun ProfileEditor(
             )
         }
         Group("Home screen while it is on") {
-            SwitchRow("Hide the clock", profile.hideClock) { v -> change { it.copy(hideClock = v) } }
-            SwitchRow("Hide notifications", profile.hideNotifications) { v -> change { it.copy(hideNotifications = v) } }
-            SwitchRow("Hide the media player", profile.hideMedia) { v -> change { it.copy(hideMedia = v) } }
-            SwitchRow("Hide the recent apps row", profile.hideRecents) { v -> change { it.copy(hideRecents = v) } }
-            SwitchRow("Open car mode", profile.openCar, subtitle = "Opens when the profile switches on, closes when it ends") { v ->
+            SwitchRow(stringResource(R.string.profiles_settings_hide_the_clock), profile.hideClock) { v -> change { it.copy(hideClock = v) } }
+            SwitchRow(stringResource(R.string.profiles_settings_hide_notifications), profile.hideNotifications) { v -> change { it.copy(hideNotifications = v) } }
+            SwitchRow(stringResource(R.string.profiles_settings_hide_the_media_player), profile.hideMedia) { v -> change { it.copy(hideMedia = v) } }
+            SwitchRow(stringResource(R.string.profiles_settings_hide_the_recent_apps_row), profile.hideRecents) { v -> change { it.copy(hideRecents = v) } }
+            SwitchRow(stringResource(R.string.profiles_settings_open_car_mode), profile.openCar, subtitle = stringResource(R.string.profiles_settings_opens_when_the_profile_switches)) { v ->
                 change { it.copy(openCar = v) }
             }
         }
@@ -259,7 +261,7 @@ private fun ProfileEditor(
                 val shown = installed.filter { matchesQuery(query, it.label) }
                 Column(Modifier.heightIn(max = 560.dp).padding(top = 16.dp)) {
                     Text(
-                        "Apps to hide in this profile",
+                        stringResource(R.string.profiles_settings_apps_to_hide_in_this),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
@@ -283,7 +285,7 @@ private fun ProfileEditor(
                             }
                         }
                     }
-                    TextButton(onClick = { pickingHidden = false }, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text("Done") }
+                    TextButton(onClick = { pickingHidden = false }, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text(stringResource(R.string.profiles_settings_done)) }
                 }
             }
         }

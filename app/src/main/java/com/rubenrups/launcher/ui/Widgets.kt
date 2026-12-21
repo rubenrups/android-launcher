@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.view.View
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -75,7 +77,7 @@ fun WidgetPickerDialog(viewModel: LauncherViewModel, onDismiss: () -> Unit) {
         Surface(shape = RoundedCornerShape(24.dp), color = Color(0xF21A1A1A)) {
             Column(Modifier.heightIn(max = 560.dp).padding(top = 16.dp)) {
                 Text(
-                    "Add a widget",
+                    stringResource(R.string.widgets_add_a_widget),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
@@ -83,7 +85,7 @@ fun WidgetPickerDialog(viewModel: LauncherViewModel, onDismiss: () -> Unit) {
                 )
                 if (providers.isEmpty()) {
                     Text(
-                        "No widgets are available on this device.",
+                        stringResource(R.string.widgets_no_widgets_are_available_on),
                         color = Color.White.copy(alpha = 0.6f),
                         fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -109,7 +111,7 @@ fun WidgetPickerDialog(viewModel: LauncherViewModel, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text("Cancel") }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text(stringResource(R.string.widgets_cancel)) }
             }
         }
     }

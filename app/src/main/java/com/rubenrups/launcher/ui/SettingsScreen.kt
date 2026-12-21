@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -276,7 +278,7 @@ fun SettingsScreen(viewModel: LauncherViewModel, onClose: () -> Unit) {
                         CategoryRow(entry.icon, entry.title, summary) { pageName = entry.name }
                     }
                     Text(
-                        "Rups Launcher · build $installedBuild",
+                        stringResource(R.string.settings_screen_rups_launcher_build, installedBuild),
                         color = Color.White.copy(alpha = 0.4f),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 24.dp, bottom = 16.dp).align(Alignment.CenterHorizontally),
@@ -373,13 +375,13 @@ private fun AgendaGroup(viewModel: LauncherViewModel, settings: LauncherSettings
         if (granted) viewModel.update { it.copy(showAgenda = true) }
     }
     Group("Agenda") {
-        SwitchRow("Agenda on the home screen", settings.showAgenda, subtitle = "The next few events under the clock") { on ->
+        SwitchRow(stringResource(R.string.settings_screen_agenda_on_the_home_screen), settings.showAgenda, subtitle = stringResource(R.string.settings_screen_the_next_few_events_under)) { on ->
             if (on && !CalendarReader.hasPermission(context)) ask.launch(Manifest.permission.READ_CALENDAR) else viewModel.update { it.copy(showAgenda = on) }
         }
         SliderRow("Events shown", "${settings.agendaCount}", settings.agendaCount.toFloat(), 1f..6f) { v ->
             viewModel.update { it.copy(agendaCount = v.roundToInt()) }
         }
-        SwitchRow("Include all-day events", settings.agendaAllDay) { v -> viewModel.update { it.copy(agendaAllDay = v) } }
+        SwitchRow(stringResource(R.string.settings_screen_include_all_day_events), settings.agendaAllDay) { v -> viewModel.update { it.copy(agendaAllDay = v) } }
         Hint("The same list is the Agenda card in car mode, which shows once calendar access is allowed. Events within the next 36 hours; tap one to open it.")
     }
 }
@@ -392,23 +394,23 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
     }
     Section("HOME/header") {
         Group("Header") {
-            SwitchRow("Clock", settings.showClock) { v -> viewModel.update { it.copy(showClock = v) } }
-            SwitchRow("Next calendar event", settings.showCalendar) { v ->
+            SwitchRow(stringResource(R.string.settings_screen_clock), settings.showClock) { v -> viewModel.update { it.copy(showClock = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_next_calendar_event), settings.showCalendar) { v ->
                 if (v && !CalendarReader.hasPermission(context)) {
                     calendarPermission.launch(Manifest.permission.READ_CALENDAR)
                 } else {
                     viewModel.update { it.copy(showCalendar = v) }
                 }
             }
-            SwitchRow("Date", settings.headerShowDate) { v -> viewModel.update { it.copy(headerShowDate = v) } }
-            SwitchRow("Battery", settings.headerShowBattery) { v -> viewModel.update { it.copy(headerShowBattery = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_date), settings.headerShowDate) { v -> viewModel.update { it.copy(headerShowDate = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_battery), settings.headerShowBattery) { v -> viewModel.update { it.copy(headerShowBattery = v) } }
             SliderRow("Time size", "${settings.clockSizeSp} sp", settings.clockSizeSp.toFloat(), 32f..96f) { v ->
                 viewModel.update { it.copy(clockSizeSp = v.toInt()) }
             }
-            SwitchRow("Weather", settings.showWeather) { v -> viewModel.update { it.copy(showWeather = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_weather), settings.showWeather) { v -> viewModel.update { it.copy(showWeather = v) } }
             if (settings.showWeather) {
                 Field(settings.weatherCity, "City, e.g. Amsterdam") { v -> viewModel.update { it.copy(weatherCity = v) } }
-                SwitchRow("Use °F instead of °C", settings.weatherFahrenheit) { v ->
+                SwitchRow(stringResource(R.string.settings_screen_use_f_instead_of_c), settings.weatherFahrenheit) { v ->
                     viewModel.update { it.copy(weatherFahrenheit = v) }
                 }
                 Hint("Weather comes from open-meteo.com and only the city name is sent.")
@@ -473,14 +475,14 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
                 SwitchRow(
                     "$label card",
                     cardKey in settings.homeCards,
-                    subtitle = "Also in the home screen menu: Add $label card",
+                    subtitle = stringResource(R.string.settings_screen_also_in_the_home_screen, label),
                 ) { v -> if (v) viewModel.addHomeCard(cardKey) else viewModel.removeHomeCard(cardKey) }
             }
             if (HomeCards.CLOCK in settings.homeCards) {
-                SwitchRow("Clock card: show date", settings.homeClockShowDate) { v -> viewModel.update { it.copy(homeClockShowDate = v) } }
+                SwitchRow(stringResource(R.string.settings_screen_clock_card_show_date), settings.homeClockShowDate) { v -> viewModel.update { it.copy(homeClockShowDate = v) } }
             }
             if (HomeCards.WEATHER in settings.homeCards) {
-                SwitchRow("Weather card: show hourly row", settings.homeWeatherShowHourly) { v ->
+                SwitchRow(stringResource(R.string.settings_screen_weather_card_show_hourly_row), settings.homeWeatherShowHourly) { v ->
                     viewModel.update { it.copy(homeWeatherShowHourly = v) }
                 }
                 Hint("The weather card uses the Weather switch and city under Header.")
@@ -493,24 +495,24 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
         }
         AgendaGroup(viewModel, settings)
         Group("Media player") {
-            SwitchRow("Album art", settings.mediaShowArt) { v -> viewModel.update { it.copy(mediaShowArt = v) } }
-            SwitchRow("Artist name", settings.mediaShowArtist) { v -> viewModel.update { it.copy(mediaShowArtist = v) } }
-            SwitchRow("Album / playlist", settings.mediaShowAlbum, subtitle = "When the player shares it") { v -> viewModel.update { it.copy(mediaShowAlbum = v) } }
-            SwitchRow("Previous / next buttons", settings.mediaShowSkip) { v -> viewModel.update { it.copy(mediaShowSkip = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_album_art), settings.mediaShowArt) { v -> viewModel.update { it.copy(mediaShowArt = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_artist_name), settings.mediaShowArtist) { v -> viewModel.update { it.copy(mediaShowArtist = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_album_playlist), settings.mediaShowAlbum, subtitle = stringResource(R.string.settings_screen_when_the_player_shares_it)) { v -> viewModel.update { it.copy(mediaShowAlbum = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_previous_next_buttons), settings.mediaShowSkip) { v -> viewModel.update { it.copy(mediaShowSkip = v) } }
             SwitchRow(
                 "The player's extra buttons",
                 settings.mediaShowExtras,
-                subtitle = "Like, shuffle, radio and so on, when the app offers them",
+                subtitle = stringResource(R.string.settings_screen_like_shuffle_radio_and_so),
             ) { v -> viewModel.update { it.copy(mediaShowExtras = v) } }
             SwitchRow(
                 "Seek bar",
                 settings.mediaSeekBar,
-                subtitle = "Shows progress and lets you drag to a position, when the player allows it",
+                subtitle = stringResource(R.string.settings_screen_shows_progress_and_lets_you),
             ) { v -> viewModel.update { it.copy(mediaSeekBar = v) } }
-            SwitchRow("Large card", settings.mediaLarge, subtitle = "Bigger art and text, buttons on their own row") { v ->
+            SwitchRow(stringResource(R.string.settings_screen_large_card), settings.mediaLarge, subtitle = stringResource(R.string.settings_screen_bigger_art_and_text_buttons)) { v ->
                 viewModel.update { it.copy(mediaLarge = v) }
             }
-            SwitchRow("Hide while paused", settings.mediaHideWhenPaused) { v -> viewModel.update { it.copy(mediaHideWhenPaused = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_hide_while_paused), settings.mediaHideWhenPaused) { v -> viewModel.update { it.copy(mediaHideWhenPaused = v) } }
             SliderRow("Card background", "${settings.mediaOpacity}%", settings.mediaOpacity.toFloat(), 0f..100f) { v ->
                 viewModel.update { it.copy(mediaOpacity = v.roundToInt()) }
             }
@@ -537,27 +539,27 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
                 SliderRow("Columns", "${settings.favouritesGridColumns}", settings.favouritesGridColumns.toFloat(), 2f..6f) { v ->
                     viewModel.update { it.copy(favouritesGridColumns = v.roundToInt()) }
                 }
-                SwitchRow("Show names under the icons", settings.favouritesGridLabels) { v ->
+                SwitchRow(stringResource(R.string.settings_screen_show_names_under_the_icons), settings.favouritesGridLabels) { v ->
                     viewModel.update { it.copy(favouritesGridLabels = v) }
                 }
             }
             if (settings.favouritesLayout != "list") {
                 Hint("Folders open as a popup in the icon layouts. Reordering (long-press → Reorder) shows the list while you drag.")
             }
-            SwitchRow("Align to the right", settings.alignEnd) { v -> viewModel.update { it.copy(alignEnd = v) } }
-            SwitchRow("Pin list to the bottom", settings.anchorBottom) { v -> viewModel.update { it.copy(anchorBottom = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_align_to_the_right), settings.alignEnd) { v -> viewModel.update { it.copy(alignEnd = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_pin_list_to_the_bottom), settings.anchorBottom) { v -> viewModel.update { it.copy(anchorBottom = v) } }
             SwitchRow(
                 "Scroll the whole home screen as one",
                 settings.homeScrollAsOne,
-                subtitle = "Clock, media, widgets and favourites move together instead of the favourites having their own area",
+                subtitle = stringResource(R.string.settings_screen_clock_media_widgets_and_favourites),
             ) { v -> viewModel.update { it.copy(homeScrollAsOne = v) } }
-            SwitchRow("Two columns in landscape", settings.twoColumnsLandscape) { v ->
+            SwitchRow(stringResource(R.string.settings_screen_two_columns_in_landscape), settings.twoColumnsLandscape) { v ->
                 viewModel.update { it.copy(twoColumnsLandscape = v) }
             }
             SwitchRow(
                 "Open folders as a popup",
                 settings.folderPopupOnHome,
-                subtitle = "Off: folders expand in place",
+                subtitle = stringResource(R.string.settings_screen_off_folders_expand_in_place),
             ) { v -> viewModel.update { it.copy(folderPopupOnHome = v) } }
         }
         Group("Folder popup") {
@@ -582,7 +584,7 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
     }
     Section("HOME/buttons") {
         Group("Buttons") {
-            SwitchRow("Search button", settings.showSearchButton) { v -> viewModel.update { it.copy(showSearchButton = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_search_button), settings.showSearchButton) { v -> viewModel.update { it.copy(showSearchButton = v) } }
             if (settings.showSearchButton) {
                 ChoiceRow("Search style: round button", selected = settings.searchButtonStyle == "round") { viewModel.update { it.copy(searchButtonStyle = "round") } }
                 ChoiceRow("Search style: pill with a label", selected = settings.searchButtonStyle == "pill") { viewModel.update { it.copy(searchButtonStyle = "pill") } }
@@ -610,7 +612,7 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
             SwitchRow(
                 "Recent apps on the home screen",
                 settings.showHomeRecents,
-                subtitle = "Icons only, along the bottom",
+                subtitle = stringResource(R.string.settings_screen_icons_only_along_the_bottom),
             ) { v -> viewModel.update { it.copy(showHomeRecents = v) } }
             if (settings.showHomeRecents) {
                 AppsSource.options.forEach { (key, label) ->
@@ -620,7 +622,7 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
                     SwitchRow(
                         "Side by side in landscape",
                         settings.homeRecentsSideBySide,
-                        subtitle = "Put the recent and most-used rows next to each other when they fit, to save height",
+                        subtitle = stringResource(R.string.settings_screen_put_the_recent_and_most),
                     ) { v -> viewModel.update { it.copy(homeRecentsSideBySide = v) } }
                 }
                 SliderRow("Number of apps", "${settings.homeRecentsCount}", settings.homeRecentsCount.toFloat(), 3f..10f) { v ->
@@ -640,7 +642,7 @@ private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
                     SwitchRow(
                         "Split over two rows",
                         settings.homeRecentsTwoRows,
-                        subtitle = "With more than 5 apps, show two even rows",
+                        subtitle = stringResource(R.string.settings_screen_with_more_than_5_apps),
                     ) { v -> viewModel.update { it.copy(homeRecentsTwoRows = v) } }
                 }
                 SliderRow("Icon size", "${settings.homeRecentsIconDp} dp", settings.homeRecentsIconDp.toFloat(), 28f..64f) { v ->
@@ -718,7 +720,7 @@ private fun AppearancePage(viewModel: LauncherViewModel, settings: LauncherSetti
     }
     Section("APPEARANCE/favourites") {
         Group("Favourites") {
-            SwitchRow("Show app icons", settings.showIcons) { v -> viewModel.update { it.copy(showIcons = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_show_app_icons), settings.showIcons) { v -> viewModel.update { it.copy(showIcons = v) } }
             SliderRow(
                 "Text size",
                 "${settings.favouriteTextSp} sp",
@@ -728,7 +730,7 @@ private fun AppearancePage(viewModel: LauncherViewModel, settings: LauncherSetti
             SwitchRow(
                 "Adapt text colour to the wallpaper",
                 settings.adaptiveText,
-                subtitle = "Dark text on light wallpapers",
+                subtitle = stringResource(R.string.settings_screen_dark_text_on_light_wallpapers),
             ) { v -> viewModel.update { it.copy(adaptiveText = v) } }
         }
     }
@@ -740,7 +742,7 @@ private fun AppearancePage(viewModel: LauncherViewModel, settings: LauncherSetti
             SwitchRow(
                 "Keep clear of the camera cut-out",
                 settings.avoidCutout,
-                subtitle = "Pushes content away from a punch-hole camera or notch",
+                subtitle = stringResource(R.string.settings_screen_pushes_content_away_from_a),
             ) { v -> viewModel.update { it.copy(avoidCutout = v) } }
             SliderRow("Extra top padding", "${settings.extraTopPaddingDp} dp", settings.extraTopPaddingDp.toFloat(), 0f..100f) { v ->
                 viewModel.update { it.copy(extraTopPaddingDp = v.roundToInt()) }
@@ -751,7 +753,7 @@ private fun AppearancePage(viewModel: LauncherViewModel, settings: LauncherSetti
             SwitchRow(
                 "Launch animation",
                 settings.launchAnimation,
-                subtitle = "The screen shrinks slightly while an app starts",
+                subtitle = stringResource(R.string.settings_screen_the_screen_shrinks_slightly_while),
             ) { v -> viewModel.update { it.copy(launchAnimation = v) } }
         }
     }
@@ -832,7 +834,7 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
                 SliderRow("Columns", "${settings.drawerGridColumns}", settings.drawerGridColumns.toFloat(), 3f..7f) { v ->
                     viewModel.update { it.copy(drawerGridColumns = v.roundToInt()) }
                 }
-                SwitchRow("Show names under the icons", settings.drawerGridLabels, subtitle = "Off: icons only") { v ->
+                SwitchRow(stringResource(R.string.settings_screen_show_names_under_the_icons), settings.drawerGridLabels, subtitle = stringResource(R.string.settings_screen_off_icons_only)) { v ->
                     viewModel.update { it.copy(drawerGridLabels = v) }
                 }
             }
@@ -841,7 +843,7 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
             SwitchRow(
                 "Attach below the home screen",
                 settings.drawerAttached,
-                subtitle = "One tall page that slides together. Off: the drawer fades in over home.",
+                subtitle = stringResource(R.string.settings_screen_one_tall_page_that_slides),
             ) { v -> viewModel.update { it.copy(drawerAttached = v) } }
             SliderRow(
                 "Background",
@@ -864,13 +866,13 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
             SwitchRow(
                 "Open folders as a popup",
                 settings.drawerFolderPopup,
-                subtitle = "On: a folder opens as a card. Off: tap a folder to expand its contents inline in the list (the icon grid always uses the popup)",
+                subtitle = stringResource(R.string.settings_screen_on_a_folder_opens_as),
             ) { v -> viewModel.update { it.copy(drawerFolderPopup = v) } }
             if (!settings.drawerFolderPopup) {
                 SwitchRow(
                     "Folders always open",
                     settings.drawerInlineAlwaysOpen,
-                    subtitle = "Folder contents are already expanded when the drawer opens; you can still collapse one by tapping it",
+                    subtitle = stringResource(R.string.settings_screen_folder_contents_are_already_expanded),
                 ) { v -> viewModel.update { it.copy(drawerInlineAlwaysOpen = v) } }
             }
             Hint("A folder counts as used when any app inside it is. Mixed in, folders follow the apps' order above.")
@@ -896,7 +898,7 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
             SwitchRow(
                 "Learn from my searches",
                 settings.learnSearches,
-                subtitle = "For each text you type it remembers which app you pick and shows the most picked ones first",
+                subtitle = stringResource(R.string.settings_screen_for_each_text_you_type),
             ) { v -> viewModel.update { it.copy(learnSearches = v) } }
             NavRow("Forget what it learned", "${settings.searchPicks.size} searches") { viewModel.update { it.copy(searchPicks = emptyMap()) } }
             Hint("Kept on this phone. It is only in a backup if you include places and contacts.")
@@ -912,7 +914,7 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
     }
     Section("DRAWER/recents") {
         Group("Content") {
-            SwitchRow("Recent apps", settings.showRecents) { v -> viewModel.update { it.copy(showRecents = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_recent_apps), settings.showRecents) { v -> viewModel.update { it.copy(showRecents = v) } }
             if (settings.showRecents) {
                 AppsSource.options.forEach { (key, label) ->
                     ChoiceRow("Show: $label", selected = settings.drawerRecentsSource == key) { viewModel.update { it.copy(drawerRecentsSource = key) } }
@@ -933,7 +935,7 @@ private fun ParkedCardGroup(viewModel: LauncherViewModel, settings: LauncherSett
         SwitchRow(
             "Remember where I parked",
             settings.carParkedOn,
-            subtitle = "Shows a card with the spot and a walking route back",
+            subtitle = stringResource(R.string.settings_screen_shows_a_card_with_the),
         ) { on ->
             when {
                 !on -> viewModel.update { it.copy(carParkedOn = false) }
@@ -963,7 +965,7 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
         SwitchRow(
             "Show a speedometer",
             settings.carSpeedoOn,
-            subtitle = "Your speed from the GPS, with top speed and average. No maps or internet needed",
+            subtitle = stringResource(R.string.settings_screen_your_speed_from_the_gps),
         ) { on ->
             when {
                 !on -> viewModel.update { it.copy(carSpeedoOn = false) }
@@ -973,8 +975,8 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
             }
         }
         if (settings.carSpeedoOn) {
-            SwitchRow("Miles per hour", settings.carSpeedoMph, subtitle = "Instead of km/h") { v -> viewModel.update { it.copy(carSpeedoMph = v) } }
-            SwitchRow("Arc gauge", settings.carSpeedoGauge) { v -> viewModel.update { it.copy(carSpeedoGauge = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_miles_per_hour), settings.carSpeedoMph, subtitle = stringResource(R.string.settings_screen_instead_of_km_h)) { v -> viewModel.update { it.copy(carSpeedoMph = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_arc_gauge), settings.carSpeedoGauge) { v -> viewModel.update { it.copy(carSpeedoGauge = v) } }
             if (settings.carSpeedoGauge) {
                 SliderRow(
                     "Top of the scale", "${settings.carSpeedoMax} ${SpeedUnit.label(settings.carSpeedoMph)}",
@@ -997,7 +999,7 @@ private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: Launche
         SwitchRow(
             "Show Maps road warnings",
             settings.carWarnOn,
-            subtitle = "A highlighted strip while Google Maps has an incident, object or police warning up. Uses notification access",
+            subtitle = stringResource(R.string.settings_screen_a_highlighted_strip_while_google),
         ) { v -> viewModel.update { it.copy(carWarnOn = v) } }
         if (settings.carWarnOn) {
             ChoiceRow("Above the navigation card", !settings.carWarnBelow) { viewModel.setRoadWarningBelow(false) }
@@ -1035,12 +1037,12 @@ private fun DashboardPage(
             SwitchRow(
                 "Keep the screen on",
                 settings.keepScreenOn,
-                subtitle = "While car mode is open",
+                subtitle = stringResource(R.string.settings_screen_while_car_mode_is_open),
             ) { v -> viewModel.update { it.copy(keepScreenOn = v) } }
             SwitchRow(
                 "Scroll back to the top",
                 settings.carAutoScrollTop,
-                subtitle = "After you scroll down and leave it alone, car mode returns to the first cards by itself",
+                subtitle = stringResource(R.string.settings_screen_after_you_scroll_down_and),
             ) { v -> viewModel.update { it.copy(carAutoScrollTop = v) } }
             if (settings.carAutoScrollTop) {
                 SliderRow("Wait", "${settings.carAutoScrollSeconds} s", settings.carAutoScrollSeconds.toFloat(), 3f..60f) { v ->
@@ -1050,7 +1052,7 @@ private fun DashboardPage(
             SwitchRow(
                 "Remember car mode",
                 settings.rememberCarMode,
-                subtitle = "Come back to car mode after another app, instead of the plain home screen",
+                subtitle = stringResource(R.string.settings_screen_come_back_to_car_mode),
             ) { v -> viewModel.update { it.copy(rememberCarMode = v) } }
             SliderRow(
                 "Background",
@@ -1121,14 +1123,14 @@ private fun DashboardPage(
         Group("Card display") {
             DashboardModules.all.forEach { (key, label) ->
                 Text(label, color = Accent, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp))
-                SwitchRow("Show card title", CardDisplay.titleShown(key, settings.dashboardTitleHidden)) { v ->
+                SwitchRow(stringResource(R.string.settings_screen_show_card_title), CardDisplay.titleShown(key, settings.dashboardTitleHidden)) { v ->
                     viewModel.setDashboardCardTitleShown(key, v)
                 }
                 if (CardDisplay.hasEmptyState(key)) {
                     SwitchRow(
                         "Hide card when empty",
                         CardDisplay.hideWhenEmpty(key, settings.dashboardEmptyFlipped),
-                        subtitle = "The card takes no space while it has nothing to show",
+                        subtitle = stringResource(R.string.settings_screen_the_card_takes_no_space),
                     ) { v -> viewModel.setDashboardCardHideWhenEmpty(key, v) }
                 }
             }
@@ -1155,7 +1157,7 @@ private fun DashboardPage(
                         fontSize = 16.sp,
                         modifier = Modifier.clickable(enabled = index < settings.carApps.lastIndex) { viewModel.moveCarApp(index, 1) }.padding(12.dp),
                     )
-                    Text("Remove", color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.removeCarApp(index) }.padding(12.dp))
+                    Text(stringResource(R.string.settings_screen_remove), color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.removeCarApp(index) }.padding(12.dp))
                 }
             }
             NavRow("Add an app") { openChooser("carApp") }
@@ -1164,7 +1166,7 @@ private fun DashboardPage(
         Group("Navigation places") {
             settings.destinations.forEachIndexed { index, place ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Place ${index + 1}", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.settings_screen_place, index + 1), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Text(
                         "▲",
                         color = if (index > 0) Color.White else Color.White.copy(alpha = 0.2f),
@@ -1177,7 +1179,7 @@ private fun DashboardPage(
                         fontSize = 16.sp,
                         modifier = Modifier.clickable(enabled = index < settings.destinations.lastIndex) { viewModel.moveDestination(index, 1) }.padding(10.dp),
                     )
-                    Text("Remove", color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.deleteDestination(index) }.padding(10.dp))
+                    Text(stringResource(R.string.settings_screen_remove), color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.deleteDestination(index) }.padding(10.dp))
                 }
                 Field(place.name, "Name, e.g. Home or Gym") { v -> viewModel.updateDestination(index) { it.copy(name = v) } }
                 Field(place.address, "Address") { v -> viewModel.updateDestination(index) { it.copy(address = v) } }
@@ -1195,12 +1197,12 @@ private fun DashboardPage(
         ParkedCardGroup(viewModel, settings)
         SpeedometerCardGroup(viewModel, settings)
         Group("Decider die card") {
-            SwitchRow("Show a decider die", settings.carDieOn, subtitle = "Tap to roll; hold to switch between coin flip, d6 and d20") { v -> viewModel.update { it.copy(carDieOn = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_show_a_decider_die), settings.carDieOn, subtitle = stringResource(R.string.settings_screen_tap_to_roll_hold_to)) { v -> viewModel.update { it.copy(carDieOn = v) } }
         }
         RoadWarningCardGroup(viewModel, settings)
         Group("Volume card") {
-            SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
-            SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
+            SwitchRow(stringResource(R.string.settings_screen_mute_button), settings.carVolumeMute, subtitle = stringResource(R.string.settings_screen_on_the_media_volume_row)) { v -> viewModel.update { it.copy(carVolumeMute = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_ringtone_volume_too), settings.carVolumeRing, subtitle = stringResource(R.string.settings_screen_a_second_slider_may_be)) { v ->
                 viewModel.update { it.copy(carVolumeRing = v) }
             }
             Hint("The card follows the volume keys. Switch it on or off, move it and make it half width in the list further down.")
@@ -1212,13 +1214,13 @@ private fun DashboardPage(
             Hint("Lists your latest notifications in car mode: tap one to open it, ✕ to clear it. Needs notification access (see Notifications & media).")
         }
         Group("Media card") {
-            SwitchRow("Album art", settings.carMediaShowArt) { v -> viewModel.update { it.copy(carMediaShowArt = v) } }
-            SwitchRow("Artist name", settings.carMediaShowArtist) { v -> viewModel.update { it.copy(carMediaShowArtist = v) } }
-            SwitchRow("Album / playlist", settings.carMediaShowAlbum, subtitle = "When the player shares it") { v -> viewModel.update { it.copy(carMediaShowAlbum = v) } }
-            SwitchRow("The player's extra buttons", settings.carMediaShowExtras, subtitle = "Like, shuffle and so on, when the app offers them") { v ->
+            SwitchRow(stringResource(R.string.settings_screen_album_art), settings.carMediaShowArt) { v -> viewModel.update { it.copy(carMediaShowArt = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_artist_name), settings.carMediaShowArtist) { v -> viewModel.update { it.copy(carMediaShowArtist = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_album_playlist), settings.carMediaShowAlbum, subtitle = stringResource(R.string.settings_screen_when_the_player_shares_it)) { v -> viewModel.update { it.copy(carMediaShowAlbum = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_the_player_s_extra_buttons), settings.carMediaShowExtras, subtitle = stringResource(R.string.settings_screen_like_shuffle_and_so_on)) { v ->
                 viewModel.update { it.copy(carMediaShowExtras = v) }
             }
-            SwitchRow("Seek bar", settings.carMediaSeekBar, subtitle = "Progress and drag-to-seek, when the player allows it") { v ->
+            SwitchRow(stringResource(R.string.settings_screen_seek_bar), settings.carMediaSeekBar, subtitle = stringResource(R.string.settings_screen_progress_and_drag_to_seek)) { v ->
                 viewModel.update { it.copy(carMediaSeekBar = v) }
             }
         }
@@ -1240,7 +1242,7 @@ private fun GlucosePage(
 ) {
     Section("GLUCOSE/glucose") {
         Group("LibreLinkUp") {
-            SwitchRow("Show glucose", settings.glucoseEnabled) { v -> viewModel.update { it.copy(glucoseEnabled = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_show_glucose), settings.glucoseEnabled) { v -> viewModel.update { it.copy(glucoseEnabled = v) } }
             if (settings.glucoseEnabled) {
                 Field(settings.glucoseEmail, "LibreLinkUp email") { v -> viewModel.update { it.copy(glucoseEmail = v) } }
                 Field(settings.glucosePassword, "LibreLinkUp password", password = true) { v ->
@@ -1250,7 +1252,7 @@ private fun GlucosePage(
                     "Tapping the value opens",
                     if (settings.glucoseApp.isBlank()) "LibreLink (automatic)" else labelFor(settings.glucoseApp, apps),
                 ) { openChooser("glucose") }
-                SwitchRow("Use mmol/L instead of mg/dL", settings.glucoseMmol) { v -> viewModel.update { it.copy(glucoseMmol = v) } }
+                SwitchRow(stringResource(R.string.settings_screen_use_mmol_l_instead_of), settings.glucoseMmol) { v -> viewModel.update { it.copy(glucoseMmol = v) } }
                 SliderRow(
                     "Low below",
                     "${formatGlucose(settings.glucoseLow, settings.glucoseMmol)} ${glucoseUnit(settings.glucoseMmol)}",
@@ -1279,16 +1281,16 @@ private fun NotificationsPage(viewModel: LauncherViewModel, settings: LauncherSe
     val context = LocalContext.current
     Section("NOTIFICATIONS/home") {
         Group("Show on the home screen") {
-            SwitchRow("Notifications", settings.showNotifications) { v -> viewModel.update { it.copy(showNotifications = v) } }
-            SwitchRow("Media player", settings.showMedia) { v -> viewModel.update { it.copy(showMedia = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_notifications), settings.showNotifications) { v -> viewModel.update { it.copy(showNotifications = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_media_player), settings.showMedia) { v -> viewModel.update { it.copy(showMedia = v) } }
             SwitchRow(
                 "Navigation",
                 settings.showNavigation,
-                subtitle = "Next turn from Google Maps or Waze while navigating",
+                subtitle = stringResource(R.string.settings_screen_next_turn_from_google_maps),
             ) { v -> viewModel.update { it.copy(showNavigation = v) } }
         }
         Group("Notifications on the home screen") {
-            SwitchRow("Show notifications", settings.showNotifications) { v -> viewModel.update { it.copy(showNotifications = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_show_notifications), settings.showNotifications) { v -> viewModel.update { it.copy(showNotifications = v) } }
             if (settings.showNotifications) {
                 listOf(
                     "top" to "Above the media player",
@@ -1350,7 +1352,7 @@ private fun AppsPage(viewModel: LauncherViewModel, settings: LauncherSettings, o
                 val label = viewModel.widgets.info(id)?.loadLabel(context.packageManager)?.toString() ?: "Unavailable widget"
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text("Remove", color = Accent, fontSize = 14.sp, modifier = Modifier.clickable { viewModel.removeWidget(id) }.padding(8.dp))
+                    Text(stringResource(R.string.settings_screen_remove), color = Accent, fontSize = 14.sp, modifier = Modifier.clickable { viewModel.removeWidget(id) }.padding(8.dp))
                 }
             }
             NavRow("Add widget", onClick = onAddWidget)
@@ -1387,7 +1389,7 @@ private fun AppsPage(viewModel: LauncherViewModel, settings: LauncherSettings, o
             hidden.forEach { app ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(app.label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text("Unhide", color = Accent, fontSize = 14.sp, modifier = Modifier.clickable { viewModel.unhide(app) }.padding(8.dp))
+                    Text(stringResource(R.string.settings_screen_unhide), color = Accent, fontSize = 14.sp, modifier = Modifier.clickable { viewModel.unhide(app) }.padding(8.dp))
                 }
             }
         }
@@ -1426,7 +1428,7 @@ private fun BackupPage(viewModel: LauncherViewModel, settings: LauncherSettings,
             SwitchRow(
                 "Include places, contacts and car Bluetooth devices",
                 settings.backupIncludePersonal,
-                subtitle = "Navigation places, Home / Work addresses, call contacts, learned searches. Applies to automatic backups too.",
+                subtitle = stringResource(R.string.settings_screen_navigation_places_home_work_addresses),
             ) { v -> viewModel.update { it.copy(backupIncludePersonal = v) } }
             Field(settings.backupPassword, "Backup password for saved logins (optional)", password = true) { v ->
                 viewModel.update { it.copy(backupPassword = v) }
@@ -1446,9 +1448,9 @@ private fun BackupPage(viewModel: LauncherViewModel, settings: LauncherSettings,
     Section("BACKUP/updates") {
         Group("Updates") {
             InfoRow("Installed", "build $installedBuild")
-            SwitchRow("Check automatically", settings.autoCheckUpdates) { v -> viewModel.update { it.copy(autoCheckUpdates = v) } }
+            SwitchRow(stringResource(R.string.settings_screen_check_automatically), settings.autoCheckUpdates) { v -> viewModel.update { it.copy(autoCheckUpdates = v) } }
             if (settings.autoCheckUpdates) {
-                SwitchRow("Download new builds on Wi-Fi", settings.autoDownloadUpdates) { v ->
+                SwitchRow(stringResource(R.string.settings_screen_download_new_builds_on_wi), settings.autoDownloadUpdates) { v ->
                     viewModel.update { it.copy(autoDownloadUpdates = v) }
                 }
             }
@@ -1755,7 +1757,7 @@ private fun AutoBackupGroup(viewModel: LauncherViewModel, settings: LauncherSett
         }
     }
     Group("Automatic backup") {
-        SwitchRow("Back up automatically", settings.autoBackup) { on -> viewModel.update { it.copy(autoBackup = on) } }
+        SwitchRow(stringResource(R.string.settings_screen_back_up_automatically), settings.autoBackup) { on -> viewModel.update { it.copy(autoBackup = on) } }
         NavRow(
             "Backup folder",
             settings.autoBackupFolder.takeIf { it.isNotBlank() }?.let { Uri.parse(it).lastPathSegment } ?: "Not chosen",
@@ -1779,14 +1781,14 @@ private fun SearchExtrasGroup(viewModel: LauncherViewModel, settings: LauncherSe
     }
     val context = LocalContext.current
     Group("Search extras") {
-        SwitchRow("Calculator", settings.searchCalculator, subtitle = "Type 12*7 or (3+4)^2") { on -> viewModel.update { it.copy(searchCalculator = on) } }
-        SwitchRow("Unit and currency conversion", settings.searchConversions, subtitle = "Type 5 km to mi, 72 f to c or 100 usd to eur") { on ->
+        SwitchRow(stringResource(R.string.settings_screen_calculator), settings.searchCalculator, subtitle = stringResource(R.string.settings_screen_type_12_7_or_3)) { on -> viewModel.update { it.copy(searchCalculator = on) } }
+        SwitchRow(stringResource(R.string.settings_screen_unit_and_currency_conversion), settings.searchConversions, subtitle = stringResource(R.string.settings_screen_type_5_km_to_mi)) { on ->
             viewModel.update { it.copy(searchConversions = on) }
         }
-        SwitchRow("Phone settings screens", settings.searchSystemScreens, subtitle = "Type wifi, battery, bluetooth…") { on ->
+        SwitchRow(stringResource(R.string.settings_screen_phone_settings_screens), settings.searchSystemScreens, subtitle = stringResource(R.string.settings_screen_type_wifi_battery_bluetooth)) { on ->
             viewModel.update { it.copy(searchSystemScreens = on) }
         }
-        SwitchRow("Contacts", settings.searchContacts, subtitle = "Finds people by name; asks for the Contacts permission") { on ->
+        SwitchRow(stringResource(R.string.settings_screen_contacts), settings.searchContacts, subtitle = stringResource(R.string.settings_screen_finds_people_by_name_asks)) { on ->
             if (on && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 contactsPermission.launch(Manifest.permission.READ_CONTACTS)
             } else {

@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,9 +58,9 @@ internal fun FocusPage(viewModel: LauncherViewModel, settings: LauncherSettings)
             SwitchRow(
                 "Focus mode",
                 settings.focusManual,
-                subtitle = "On until you turn it off (or pause it from the home screen)",
+                subtitle = stringResource(R.string.focus_settings_on_until_you_turn_it),
             ) { on -> viewModel.setFocusManual(on) }
-            SwitchRow("Turn on by schedule", settings.focusScheduleOn) { on -> viewModel.update { it.copy(focusScheduleOn = on) } }
+            SwitchRow(stringResource(R.string.focus_settings_turn_on_by_schedule), settings.focusScheduleOn) { on -> viewModel.update { it.copy(focusScheduleOn = on) } }
             if (settings.focusScheduleOn) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Days.forEach { (day, label) ->
@@ -94,7 +96,7 @@ internal fun FocusPage(viewModel: LauncherViewModel, settings: LauncherSettings)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(app.label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     Text(
-                        "Remove",
+                        stringResource(R.string.focus_settings_remove),
                         color = Accent,
                         fontSize = 13.sp,
                         modifier = Modifier.clickable { viewModel.update { it.copy(focusApps = it.focusApps - app.key) } }.padding(12.dp),
@@ -117,7 +119,7 @@ internal fun FocusPage(viewModel: LauncherViewModel, settings: LauncherSettings)
                 val shown = installed.filter { matchesQuery(query, it.label) }
                 Column(Modifier.heightIn(max = 560.dp).padding(top = 16.dp)) {
                     Text(
-                        "Apps to hide in focus mode",
+                        stringResource(R.string.focus_settings_apps_to_hide_in_focus),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
@@ -143,7 +145,7 @@ internal fun FocusPage(viewModel: LauncherViewModel, settings: LauncherSettings)
                             }
                         }
                     }
-                    TextButton(onClick = { picking = false }, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text("Done") }
+                    TextButton(onClick = { picking = false }, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text(stringResource(R.string.focus_settings_done)) }
                 }
             }
         }

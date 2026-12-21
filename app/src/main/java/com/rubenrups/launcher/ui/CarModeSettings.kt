@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.NotificationManager
 import android.bluetooth.BluetoothDevice
@@ -96,7 +98,7 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
     }
 
     Group("Open car mode automatically") {
-        SwitchRow("When connected to car Bluetooth", settings.carAutoBluetooth) { on ->
+        SwitchRow(stringResource(R.string.car_mode_settings_when_connected_to_car_bluetooth), settings.carAutoBluetooth) { on ->
             if (on && !bluetoothOk) {
                 bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
             } else {
@@ -106,16 +108,16 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
         if (settings.carAutoBluetooth) {
             NavRow("Choose devices", "${settings.carBluetoothDevices.size} selected") { chooseDevices = true }
         }
-        SwitchRow("When the phone is plugged in", settings.carAutoCharging) { on -> viewModel.update { it.copy(carAutoCharging = on) } }
+        SwitchRow(stringResource(R.string.car_mode_settings_when_the_phone_is_plugged), settings.carAutoCharging) { on -> viewModel.update { it.copy(carAutoCharging = on) } }
         if (settings.carAutoCharging) {
-            SwitchRow("Only when held in landscape", settings.carChargingLandscapeOnly) { on ->
+            SwitchRow(stringResource(R.string.car_mode_settings_only_when_held_in_landscape), settings.carChargingLandscapeOnly) { on ->
                 viewModel.update { it.copy(carChargingLandscapeOnly = on) }
             }
         }
         SwitchRow(
             "Close it again afterwards",
             settings.carAutoClose,
-            subtitle = "When the Bluetooth device disconnects or the charger is removed, if that is what opened it",
+            subtitle = stringResource(R.string.car_mode_settings_when_the_bluetooth_device_disconnects),
         ) { on -> viewModel.update { it.copy(carAutoClose = on) } }
         InfoRow("Opening from the background", if (overlayOk) "Allowed" else "Not allowed")
         if (!overlayOk) {
@@ -133,7 +135,7 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
         SwitchRow(
             "Do not disturb (priority only)",
             settings.carDnd,
-            subtitle = "Calls from allowed contacts still ring. Your previous setting returns afterwards",
+            subtitle = stringResource(R.string.car_mode_settings_calls_from_allowed_contacts_still),
         ) { on ->
             viewModel.update { it.copy(carDnd = on) }
             if (on && !policyOk) open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -159,7 +161,7 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
                     fontSize = 16.sp,
                     modifier = Modifier.clickable(enabled = index < settings.callContacts.lastIndex) { viewModel.moveCallContact(index, 1) }.padding(12.dp),
                 )
-                Text("Remove", color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.removeCallContact(index) }.padding(12.dp))
+                Text(stringResource(R.string.car_mode_settings_remove), color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.removeCallContact(index) }.padding(12.dp))
             }
         }
         NavRow("Add a contact") {
@@ -168,7 +170,7 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
         SwitchRow(
             "Call straight away",
             settings.callDirect,
-            subtitle = "Off: the dialer opens with the number filled in and you press call",
+            subtitle = stringResource(R.string.car_mode_settings_off_the_dialer_opens_with),
         ) { on ->
             if (on && context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
                 callPermission.launch(Manifest.permission.CALL_PHONE)
@@ -220,12 +222,12 @@ internal fun BluetoothDevicesDialog(
                 )
                 if (devices.isEmpty()) {
                     Text(
-                        "No paired devices found. Pair your car in Android's Bluetooth settings first.",
+                        stringResource(R.string.car_mode_settings_no_paired_devices_found_pair),
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
-                    TextButton(onClick = onOpenBluetoothSettings, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Open Bluetooth settings") }
+                    TextButton(onClick = onOpenBluetoothSettings, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.car_mode_settings_open_bluetooth_settings)) }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(devices, key = { it.address }) { device ->
@@ -239,7 +241,7 @@ internal fun BluetoothDevicesDialog(
                         }
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text("Done") }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text(stringResource(R.string.car_mode_settings_done)) }
             }
         }
     }

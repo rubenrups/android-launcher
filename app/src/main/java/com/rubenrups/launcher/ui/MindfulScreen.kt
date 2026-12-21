@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -85,7 +87,7 @@ fun MindfulScreen(viewModel: LauncherViewModel, prompt: MindfulPrompt) {
         )
         Spacer(Modifier.height(36.dp))
         Text(
-            "Not now",
+            stringResource(R.string.mindful_screen_not_now),
             color = Color(0xFF14181B), fontSize = 18.sp, fontWeight = FontWeight.Medium,
             modifier = Modifier
                 .background(Color.White, RoundedCornerShape(50))

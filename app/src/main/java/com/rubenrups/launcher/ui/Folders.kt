@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,7 +86,7 @@ fun NameDialog(
         confirmButton = {
             TextButton(onClick = { if (allowBlank || text.text.isNotBlank()) onConfirm(text.text.trim()) }) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.folders_cancel)) } },
     )
 }
 
@@ -103,7 +105,7 @@ fun FolderPickerDialog(
             val scroll = rememberScrollState()
             Column(Modifier.heightIn(max = 560.dp).padding(top = 16.dp, bottom = 8.dp)) {
                 Text(
-                    "Add ${app.label} to…",
+                    stringResource(R.string.folders_add_to, app.label),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
@@ -177,7 +179,7 @@ fun FolderDialog(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        "Sort: ${entry.folder.sort.label}",
+                        stringResource(R.string.folders_sort, entry.folder.sort.label),
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 14.sp,
                         modifier = Modifier.clickable { sorting = true }.padding(8.dp),
@@ -185,7 +187,7 @@ fun FolderDialog(
                 }
                 if (entry.apps.isEmpty()) {
                     Text(
-                        "This folder is empty.",
+                        stringResource(R.string.folders_this_folder_is_empty),
                         color = Color.White.copy(alpha = 0.6f),
                         fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -276,24 +278,24 @@ private fun FolderApp(
             )
             if (entry.folder.sort == FolderSort.MANUAL) {
                 if (index > 0) {
-                    DropdownMenuItem(text = { Text("Move up") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.folders_move_up)) }, onClick = {
                         menuOpen = false
                         viewModel.swapInFolder(entry.folder.id, app.key, entry.apps[index - 1].key)
                     })
                 }
                 if (index < entry.apps.lastIndex) {
-                    DropdownMenuItem(text = { Text("Move down") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.folders_move_down)) }, onClick = {
                         menuOpen = false
                         viewModel.swapInFolder(entry.folder.id, app.key, entry.apps[index + 1].key)
                     })
                 }
             }
-            DropdownMenuItem(text = { Text("Remove from folder") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.folders_remove_from_folder)) }, onClick = {
                 menuOpen = false
                 viewModel.removeFromFolder(app)
             })
             if (!VirtualApps.isVirtual(app)) {
-                DropdownMenuItem(text = { Text("App info") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.folders_app_info)) }, onClick = {
                     menuOpen = false
                     viewModel.repository.openAppInfo(app)
                 })
@@ -334,7 +336,7 @@ fun AppPickerDialog(folderId: String, viewModel: LauncherViewModel, onDismiss: (
         Surface(shape = RoundedCornerShape(24.dp), color = Color(0xF21A1A1A)) {
             Column(Modifier.heightIn(max = 560.dp).padding(top = 16.dp)) {
                 Text(
-                    "Add apps to ${folder.name}",
+                    stringResource(R.string.folders_add_apps_to, folder.name),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
@@ -359,14 +361,14 @@ fun AppPickerDialog(folderId: String, viewModel: LauncherViewModel, onDismiss: (
                             Column(Modifier.weight(1f)) {
                                 Text(app.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Light, maxLines = 1)
                                 elsewhere?.let {
-                                    Text("In ${it.name}", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
+                                    Text(stringResource(R.string.folders_in, it.name), color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
                                 }
                             }
                             Checkbox(checked = inThis, onCheckedChange = null)
                         }
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text("Done") }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text(stringResource(R.string.folders_done)) }
             }
         }
     }
@@ -379,7 +381,7 @@ fun FolderSortDialog(entry: FolderEntry, viewModel: LauncherViewModel, onDismiss
         Surface(shape = RoundedCornerShape(24.dp), color = Color(0xF21A1A1A)) {
             Column(Modifier.padding(vertical = 16.dp)) {
                 Text(
-                    "Sort ${entry.label}",
+                    stringResource(R.string.folders_sort_2, entry.label),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
@@ -401,7 +403,7 @@ fun FolderSortDialog(entry: FolderEntry, viewModel: LauncherViewModel, onDismiss
                     }
                 }
                 Text(
-                    "Manual: long-press an app in the folder to move it up or down.",
+                    stringResource(R.string.folders_manual_long_press_an_app),
                     color = Color.White.copy(alpha = 0.55f),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -436,7 +438,7 @@ fun FolderIconDialog(entry: FolderEntry, viewModel: LauncherViewModel, onDismiss
                 Modifier.heightIn(max = 560.dp).verticalScrollbar(scroll).verticalScroll(scroll).padding(vertical = 16.dp),
             ) {
                 Text(
-                    "Icon for ${entry.label}",
+                    stringResource(R.string.folders_icon_for, entry.label),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
@@ -446,7 +448,7 @@ fun FolderIconDialog(entry: FolderEntry, viewModel: LauncherViewModel, onDismiss
                     Modifier.fillMaxWidth().clickable { choose(null) }.padding(horizontal = 24.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Show number of apps", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.folders_show_number_of_apps), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     if (current == null) Text("✓", color = Color.White, fontSize = 18.sp)
                 }
                 FOLDER_ICONS.chunked(5).forEach { rowIcons ->
@@ -473,10 +475,10 @@ fun FolderIconDialog(entry: FolderEntry, viewModel: LauncherViewModel, onDismiss
                         value = custom,
                         onValueChange = { custom = it.take(8) },
                         singleLine = true,
-                        placeholder = { Text("Your own emoji") },
+                        placeholder = { Text(stringResource(R.string.folders_your_own_emoji)) },
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { if (custom.isNotBlank()) choose(custom.trim()) }) { Text("Set") }
+                    TextButton(onClick = { if (custom.isNotBlank()) choose(custom.trim()) }) { Text(stringResource(R.string.folders_set)) }
                 }
             }
         }

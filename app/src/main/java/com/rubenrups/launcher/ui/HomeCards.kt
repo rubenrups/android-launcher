@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,10 +76,10 @@ fun HomeWeatherCard(settings: LauncherSettings, onOpenSettings: () -> Unit, modi
         modifier.clickable { if (configured) openWeatherSearch(context, settings.weatherCity) else onOpenSettings() },
     ) {
         if (!configured) {
-            Text("＋ Turn on weather and choose a city", color = Accent, fontSize = 16.sp)
+            Text(stringResource(R.string.home_cards_turn_on_weather_and_choose), color = Accent, fontSize = 16.sp)
             return@HomeCardPanel
         }
-        Text("Weather · ${settings.weatherCity}", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Text(stringResource(R.string.home_cards_weather, settings.weatherCity), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         Text(current ?: "…", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light)
         if (settings.homeWeatherShowHourly && hours.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -86,7 +88,7 @@ fun HomeWeatherCard(settings: LauncherSettings, onOpenSettings: () -> Unit, modi
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(point.time, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
                         Text(point.emoji, fontSize = 22.sp)
-                        Text("${point.temp}°", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.home_cards_text, point.temp), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

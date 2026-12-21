@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -337,7 +339,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             visible.forEach { k -> key(k) { Box(Modifier.gridSpan(if (k in settings.dashboardHalf) 1 else 2)) { slot(k) } } }
         }
         Text(
-            "Swipe to control car mode · hold a card to move or hide it",
+            stringResource(R.string.dashboard_screen_swipe_to_control_car_mode),
             color = Color.White.copy(alpha = 0.3f),
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
@@ -382,14 +384,14 @@ private fun CardSlot(
     Box(Modifier.onLongPressAbove { menuOpen = true }) {
         content()
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            if (hasEarlier) DropdownMenuItem(text = { Text("Move earlier") }, onClick = { menuOpen = false; onMoveEarlier() })
-            if (hasLater) DropdownMenuItem(text = { Text("Move later") }, onClick = { menuOpen = false; onMoveLater() })
+            if (hasEarlier) DropdownMenuItem(text = { Text(stringResource(R.string.dashboard_screen_move_earlier)) }, onClick = { menuOpen = false; onMoveEarlier() })
+            if (hasLater) DropdownMenuItem(text = { Text(stringResource(R.string.dashboard_screen_move_later)) }, onClick = { menuOpen = false; onMoveLater() })
             DropdownMenuItem(
                 text = { Text(if (isHalf) "Full width" else "Half width") },
                 onClick = { menuOpen = false; onToggleHalf() },
             )
-            DropdownMenuItem(text = { Text("Settings for this card") }, onClick = { menuOpen = false; onOpenSettings() })
-            DropdownMenuItem(text = { Text("Hide card") }, onClick = { menuOpen = false; onHide() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.dashboard_screen_settings_for_this_card)) }, onClick = { menuOpen = false; onOpenSettings() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.dashboard_screen_hide_card)) }, onClick = { menuOpen = false; onHide() })
         }
     }
 }
@@ -451,7 +453,7 @@ private fun GlucoseCard(viewModel: LauncherViewModel, onOpenSettings: () -> Unit
     if (!settings.glucoseEnabled) {
         Card(onClick = onOpenSettings) {
             CardTitle("Glucose")
-            Text("Set up LibreLinkUp in Settings →", color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.dashboard_screen_set_up_librelinkup_in_settings), color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
         }
         return
     }
@@ -564,7 +566,7 @@ private fun StatTiles(battery: Int, weather: String?, event: String?) {
         }
         event?.let {
             Text(
-                "📅 $it", color = Color.White, fontSize = if (half) 15.sp else 18.sp,
+                stringResource(R.string.dashboard_screen_text, it), color = Color.White, fontSize = if (half) 15.sp else 18.sp,
                 modifier = Modifier.padding(top = if (half) 8.dp else 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -594,7 +596,7 @@ private fun HourlyCard(hours: List<HourlyPoint>, city: String) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(point.time, color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 13.sp)
                         Text(point.emoji, fontSize = if (half) 22.sp else 26.sp)
-                        Text("${point.temp}°", color = Color.White, fontSize = if (half) 17.sp else 20.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.dashboard_screen_text_2, point.temp), color = Color.White, fontSize = if (half) 17.sp else 20.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -668,17 +670,17 @@ private fun ParkedCard(viewModel: LauncherViewModel, settings: LauncherSettings)
         CardTitle("🅿️ Parked car")
         when {
             !permitted -> Text(
-                "＋ Allow location to remember where you park",
+                stringResource(R.string.dashboard_screen_allow_location_to_remember_where),
                 color = Accent, fontSize = if (half) 15.sp else 18.sp,
                 modifier = Modifier.clickable { ask.launch(LOCATION_PERMISSIONS) }.padding(vertical = 10.dp),
             )
             spot == null -> {
                 Text(
-                    "No spot saved yet",
+                    stringResource(R.string.dashboard_screen_no_spot_saved_yet),
                     color = Color.White, fontSize = if (half) 17.sp else 22.sp, modifier = Modifier.padding(top = 6.dp),
                 )
                 Text(
-                    "It is saved when your car's Bluetooth disconnects after a drive with car mode open.",
+                    stringResource(R.string.dashboard_screen_it_is_saved_when_your),
                     color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 12.sp else 14.sp,
                 )
                 ParkedButton("📍 Park here now") {
@@ -702,7 +704,7 @@ private fun ParkedCard(viewModel: LauncherViewModel, settings: LauncherSettings)
                     }
                 }
                 Text(
-                    "Clear",
+                    stringResource(R.string.dashboard_screen_clear),
                     color = Accent, fontSize = 14.sp,
                     modifier = Modifier.clickable { viewModel.clearParked() }.padding(top = 6.dp, bottom = 2.dp),
                 )
@@ -733,7 +735,7 @@ private fun AgendaCard(events: List<AgendaEvent>) {
     Card {
         CardTitle("📅 Agenda")
         if (events.isEmpty()) {
-            Text("Nothing coming up", color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 15.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp))
+            Text(stringResource(R.string.dashboard_screen_nothing_coming_up), color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 15.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp))
         }
         events.forEach { event ->
             Row(
@@ -843,7 +845,7 @@ private fun RowScope.QuickTile(icon: String, label: String, active: Boolean = fa
 @Composable
 private fun CarMediaCard(media: MediaState?, settings: LauncherSettings) {
     if (media == null) {
-        Card { Text("Nothing is playing", color = Color.White.copy(alpha = 0.6f), fontSize = 20.sp) }
+        Card { Text(stringResource(R.string.dashboard_screen_nothing_is_playing), color = Color.White.copy(alpha = 0.6f), fontSize = 20.sp) }
         return
     }
     val context = LocalContext.current
@@ -1021,7 +1023,7 @@ private fun QuickAppsCard(viewModel: LauncherViewModel, keys: List<String>, onOp
         if (apps.isEmpty()) {
             TitleGap(10.dp)
             Text(
-                "＋ Choose apps for quick launch",
+                stringResource(R.string.dashboard_screen_choose_apps_for_quick_launch),
                 color = Accent,
                 fontSize = 18.sp,
                 modifier = Modifier.clickable(onClick = onOpenSettings).padding(vertical = 10.dp),
@@ -1106,7 +1108,7 @@ private fun CallsCard(contacts: List<CallContact>, direct: Boolean, onOpenSettin
         CardTitle("📞 Call")
         if (contacts.isEmpty()) {
             Text(
-                "＋ Choose people to call",
+                stringResource(R.string.dashboard_screen_choose_people_to_call),
                 color = Accent,
                 fontSize = 18.sp,
                 modifier = Modifier.clickable(onClick = onOpenSettings).padding(vertical = 14.dp),
@@ -1159,7 +1161,7 @@ private fun NotificationsCard(items: List<NotificationItem>, connected: Boolean,
             }
             if (items.isNotEmpty()) {
                 Text(
-                    "Clear all",
+                    stringResource(R.string.dashboard_screen_clear_all),
                     color = Accent,
                     fontSize = if (half) 13.sp else 15.sp,
                     modifier = Modifier.clickable { items.forEach { NotificationStore.dismiss(it.key) } }.padding(8.dp),
@@ -1168,13 +1170,13 @@ private fun NotificationsCard(items: List<NotificationItem>, connected: Boolean,
         }
         if (!connected) {
             Text(
-                "Turn on notification access →",
+                stringResource(R.string.dashboard_screen_turn_on_notification_access),
                 color = Accent,
                 fontSize = 18.sp,
                 modifier = Modifier.clickable(onClick = onOpenSettings).padding(vertical = 10.dp),
             )
         } else if (items.isEmpty()) {
-            Text("No notifications", color = Color.White.copy(alpha = 0.6f), fontSize = 18.sp, modifier = Modifier.padding(vertical = 10.dp))
+            Text(stringResource(R.string.dashboard_screen_no_notifications), color = Color.White.copy(alpha = 0.6f), fontSize = 18.sp, modifier = Modifier.padding(vertical = 10.dp))
         }
         items.take(count).forEach { item ->
             key(item.key) {
@@ -1273,7 +1275,7 @@ private fun DeciderDieCard(viewModel: LauncherViewModel, settings: LauncherSetti
                 },
             )
         }
-        Text("Hold to switch: coin · d6 · d20", color = Color.White.copy(alpha = 0.5f), fontSize = if (half) 11.sp else 14.sp)
+        Text(stringResource(R.string.dashboard_screen_hold_to_switch_coin_d6), color = Color.White.copy(alpha = 0.5f), fontSize = if (half) 11.sp else 14.sp)
       }
     }
 }
@@ -1345,7 +1347,7 @@ private fun SpeedometerCard(settings: LauncherSettings) {
         CardTitle("🚗 Speed")
         if (!permitted) {
             Text(
-                "＋ Allow precise location to show your speed",
+                stringResource(R.string.dashboard_screen_allow_precise_location_to_show),
                 color = accent, fontSize = if (half) 15.sp else 18.sp,
                 modifier = Modifier.clickable { ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }.padding(vertical = 10.dp),
             )

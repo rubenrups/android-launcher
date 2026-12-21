@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Context
@@ -226,7 +228,7 @@ fun OnboardingScreen(viewModel: LauncherViewModel, onFinish: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (!last) {
-                Text("Skip setup", color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp, modifier = Modifier.clickable(onClick = onFinish).padding(8.dp))
+                Text(stringResource(R.string.onboarding_skip_setup), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp, modifier = Modifier.clickable(onClick = onFinish).padding(8.dp))
             }
         }
         Column(

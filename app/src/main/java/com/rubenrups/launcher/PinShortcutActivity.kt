@@ -1,5 +1,7 @@
 package com.rubenrups.launcher
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.content.pm.LauncherApps
 import android.os.Bundle
 import android.os.Process
@@ -62,11 +64,11 @@ class PinShortcutActivity : ComponentActivity() {
 private fun PinDialog(label: String, onFavourite: () -> Unit, onDrawer: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Add shortcut") },
-        text = { Text("\"$label\" will appear in your app drawer. Also pin it to the home screen?") },
-        confirmButton = { TextButton(onClick = onFavourite) { Text("Add to favourites") } },
+        title = { Text(stringResource(R.string.pin_shortcut_activity_add_shortcut)) },
+        text = { Text(stringResource(R.string.pin_shortcut_activity_will_appear_in_your_app, label)) },
+        confirmButton = { TextButton(onClick = onFavourite) { Text(stringResource(R.string.pin_shortcut_activity_add_to_favourites)) } },
         dismissButton = {
-            TextButton(onClick = onDrawer) { Text("Drawer only") }
+            TextButton(onClick = onDrawer) { Text(stringResource(R.string.pin_shortcut_activity_drawer_only)) }
         },
     )
 }

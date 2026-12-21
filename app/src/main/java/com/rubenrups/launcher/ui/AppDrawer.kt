@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -269,7 +271,7 @@ fun AppDrawer(
                                 if (entry.apps.isEmpty()) {
                                     item(key = "empty-${entry.key}") {
                                         Text(
-                                            "This folder is empty.",
+                                            stringResource(R.string.app_drawer_this_folder_is_empty),
                                             color = Color.White.copy(alpha = 0.55f),
                                             fontSize = 14.sp,
                                             modifier = Modifier.padding(start = 52.dp, top = 8.dp, bottom = 8.dp),
@@ -301,7 +303,7 @@ fun AppDrawer(
                 value = queryValue,
                 onValueChange = { queryValue = it },
                 singleLine = true,
-                placeholder = { Text("Search apps", color = Color.White.copy(alpha = 0.5f)) },
+                placeholder = { Text(stringResource(R.string.app_drawer_search_apps), color = Color.White.copy(alpha = 0.5f)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
                     val firstApp = entries.filterIsInstance<AppEntry>().firstOrNull()
@@ -328,7 +330,7 @@ fun AppDrawer(
 
         if (newFolder) {
             NameDialog(
-                title = "New folder",
+                title = stringResource(R.string.app_drawer_new_folder_2),
                 initial = "",
                 confirmLabel = "Create",
                 onConfirm = {
@@ -414,21 +416,21 @@ private fun DrawerRow(
                     if (isFavourite) viewModel.removeFavourite(app) else viewModel.addFavourite(app)
                 },
             )
-            DropdownMenuItem(text = { Text("Add to folder…") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_add_to_folder)) }, onClick = {
                 menuOpen = false
                 pickFolder = true
             })
             if (currentFolder != null) {
-                DropdownMenuItem(text = { Text("Remove from ${currentFolder.name}") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_remove_from, currentFolder.name)) }, onClick = {
                     menuOpen = false
                     viewModel.removeFromFolder(app)
                 })
             }
-            DropdownMenuItem(text = { Text("Hide app") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_hide_app)) }, onClick = {
                 menuOpen = false
                 viewModel.hide(app)
             })
-            DropdownMenuItem(text = { Text("Rename…") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_rename)) }, onClick = {
                 menuOpen = false
                 renaming = true
             })
@@ -438,18 +440,18 @@ private fun DrawerRow(
             })
             // The launcher's own buttons (App drawer, Dashboard) are not installed apps: no app info, nothing to uninstall.
             if (!VirtualApps.isVirtual(app)) {
-                DropdownMenuItem(text = { Text("App info") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_app_info)) }, onClick = {
                     menuOpen = false
                     viewModel.repository.openAppInfo(app)
                 })
                 if (app.shortcutId != null) {
-                    DropdownMenuItem(text = { Text("Remove shortcut") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_remove_shortcut)) }, onClick = {
                         menuOpen = false
                         viewModel.repository.unpinShortcut(app)
                     })
                 } else if (app.isMainProfile) {
                     // Uninstalling a work-profile app would hit the personal copy, so only offer it for the main profile.
-                    DropdownMenuItem(text = { Text("Uninstall") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_uninstall)) }, onClick = {
                         menuOpen = false
                         viewModel.repository.uninstall(app)
                     })
@@ -460,7 +462,7 @@ private fun DrawerRow(
 
     if (renaming) {
         NameDialog(
-            title = "Rename app (empty = original name)",
+            title = stringResource(R.string.app_drawer_rename_app_empty_original_name),
             allowBlank = true,
             initial = app.label,
             confirmLabel = "Save",
@@ -488,7 +490,7 @@ private fun DrawerRow(
     }
     if (newFolder) {
         NameDialog(
-            title = "New folder",
+            title = stringResource(R.string.app_drawer_new_folder_2),
             initial = "",
             confirmLabel = "Create",
             onConfirm = {
@@ -551,23 +553,23 @@ private fun FolderRow(
                     if (isFavourite) viewModel.removeFavouriteKey(entry.key) else viewModel.addFavouriteKey(entry.key)
                 },
             )
-            DropdownMenuItem(text = { Text("Add apps") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_add_apps)) }, onClick = {
                 menuOpen = false
                 addApps = true
             })
-            DropdownMenuItem(text = { Text("Sort apps…") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_sort_apps)) }, onClick = {
                 menuOpen = false
                 sorting = true
             })
-            DropdownMenuItem(text = { Text("Change icon…") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_change_icon)) }, onClick = {
                 menuOpen = false
                 pickingIcon = true
             })
-            DropdownMenuItem(text = { Text("Rename") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_rename_2)) }, onClick = {
                 menuOpen = false
                 rename = true
             })
-            DropdownMenuItem(text = { Text("Delete folder") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_drawer_delete_folder)) }, onClick = {
                 menuOpen = false
                 viewModel.deleteFolder(entry.folder)
             })
@@ -580,7 +582,7 @@ private fun FolderRow(
     if (pickingIcon) FolderIconDialog(entry, viewModel, onDismiss = { pickingIcon = false })
     if (rename) {
         NameDialog(
-            title = "Rename folder",
+            title = stringResource(R.string.app_drawer_rename_folder),
             initial = entry.label,
             confirmLabel = "Save",
             onConfirm = {
@@ -679,7 +681,7 @@ private fun WebSearchRow(query: String, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Text("🔍", fontSize = 20.sp) }
         Text(
-            "Search the web for \"$query\"",
+            stringResource(R.string.app_drawer_search_the_web_for, query),
             color = Color.White.copy(alpha = 0.8f),
             fontSize = 16.sp,
             maxLines = 1,
@@ -702,7 +704,7 @@ private fun NewFolderRow(onClick: () -> Unit) {
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
             Text("+", color = Color.White.copy(alpha = 0.7f), fontSize = 26.sp, fontWeight = FontWeight.Light)
         }
-        Text("New folder", color = Color.White.copy(alpha = 0.7f), fontSize = 18.sp, fontWeight = FontWeight.Light)
+        Text(stringResource(R.string.app_drawer_new_folder), color = Color.White.copy(alpha = 0.7f), fontSize = 18.sp, fontWeight = FontWeight.Light)
     }
 }
 
