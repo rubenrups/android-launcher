@@ -116,7 +116,7 @@ class SettingsSectionsTest {
             "HOME" to listOf("Header", "Agenda", "Home cards"),
             "GLUCOSE" to listOf("LibreLinkUp"),
             "DASHBOARD" to listOf(
-                "Media card", "Volume card", "Parked car card", "Speedometer card", "Road warning card",
+                "Media card", "Volume card", "Parked car card", "Speedometer card", "Decider die card", "Road warning card",
                 "Navigation places", "Quick launch apps", "Call buttons", "Notifications card", "Cards, in order",
             ),
         ).forEach { (page, groups) -> groups.forEach { assertNotNull("$page/$it", SettingsTaxonomy.sectionFor(page, it)) } }

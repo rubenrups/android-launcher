@@ -371,7 +371,7 @@ fun SettingsScreen(viewModel: LauncherViewModel, onClose: () -> Unit) {
 @Composable
 private fun AgendaGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val ask = rememberPermissionAsk { granted ->
         if (granted) viewModel.update { it.copy(showAgenda = true) }
     }
     Group("Agenda") {
@@ -389,7 +389,7 @@ private fun AgendaGroup(viewModel: LauncherViewModel, settings: LauncherSettings
 @Composable
 private fun HomePage(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val context = LocalContext.current
-    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val calendarPermission = rememberPermissionAsk { granted ->
         viewModel.update { it.copy(showCalendar = granted) }
     }
     Section("HOME/header") {
@@ -958,14 +958,18 @@ private fun ParkedCardGroup(viewModel: LauncherViewModel, settings: LauncherSett
 @Composable
 private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val ask = rememberPermissionAsk { granted ->
         if (granted) viewModel.update { it.copy(carSpeedoOn = true) }
     }
     Group("Speedometer card") {
         SwitchRow(
             "Show a speedometer",
             settings.carSpeedoOn,
-            subtitle = "Your speed from the GPS, with top speed and average. No maps or internet needed",
+            subtitle = if (!settings.carSpeedoOn && ask.isPermanentlyDenied(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
+                "Location was denied: switching this on opens Settings, where you can allow it"
+            } else {
+                "Your speed from the GPS, with top speed and average. No maps or internet needed"
+            },
         ) { on ->
             when {
                 !on -> viewModel.update { it.copy(carSpeedoOn = false) }
@@ -1228,6 +1232,9 @@ private fun DashboardPage(
         ParkedCardGroup(viewModel, settings)
         SpeedometerCardGroup(viewModel, settings)
         RadioCardGroup(viewModel, settings)
+        Group("Decider die card") {
+            SwitchRow("Show a decider die", settings.carDieOn, subtitle = "Tap to roll; hold to switch between coin flip, d6 and d20") { v -> viewModel.update { it.copy(carDieOn = v) } }
+        }
         RoadWarningCardGroup(viewModel, settings)
         Group("Volume card") {
             SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
@@ -1805,7 +1812,7 @@ private fun AutoBackupGroup(viewModel: LauncherViewModel, settings: LauncherSett
 /** Which extra answers the drawer's search box gives besides app names. */
 @Composable
 private fun SearchExtrasGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
-    val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val contactsPermission = rememberPermissionAsk { granted ->
         viewModel.update { it.copy(searchContacts = granted) }
     }
     val context = LocalContext.current
