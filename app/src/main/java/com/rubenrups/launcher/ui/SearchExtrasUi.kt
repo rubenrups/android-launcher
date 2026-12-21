@@ -73,7 +73,7 @@ internal fun SearchExtras(query: String, settings: LauncherSettings, onLeave: ()
         }
         screens.forEach { screen ->
             ResultRow("⚙️ ${screen.title}", "Phone settings") {
-                runCatching { context.startActivity(Intent(screen.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                context.safeStart(Intent(screen.action))
                 onLeave()
             }
         }

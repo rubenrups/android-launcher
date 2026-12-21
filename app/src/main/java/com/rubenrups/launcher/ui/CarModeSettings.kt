@@ -49,7 +49,7 @@ import com.rubenrups.launcher.data.LauncherSettings
 
 private fun hasBluetoothPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        context.hasPermission(Manifest.permission.BLUETOOTH_CONNECT)
 
 /** The settings for everything that can open car mode by itself, silence the phone while driving, and call people. */
 @Composable
@@ -92,7 +92,7 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
         }
     }
     fun open(intent: Intent) {
-        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        context.safeStart(intent)
     }
 
     Group("Open car mode automatically") {
@@ -170,7 +170,7 @@ internal fun CarAutomationGroups(viewModel: LauncherViewModel, settings: Launche
             settings.callDirect,
             subtitle = "Off: the dialer opens with the number filled in and you press call",
         ) { on ->
-            if (on && context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            if (on && !context.hasPermission(Manifest.permission.CALL_PHONE)) {
                 callPermission.launch(Manifest.permission.CALL_PHONE)
             } else {
                 viewModel.update { it.copy(callDirect = on) }

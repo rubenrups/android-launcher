@@ -967,7 +967,7 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
         ) { on ->
             when {
                 !on -> viewModel.update { it.copy(carSpeedoOn = false) }
-                context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ->
+                context.hasPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ->
                     viewModel.update { it.copy(carSpeedoOn = true) }
                 else -> ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
             }
@@ -1787,7 +1787,7 @@ private fun SearchExtrasGroup(viewModel: LauncherViewModel, settings: LauncherSe
             viewModel.update { it.copy(searchSystemScreens = on) }
         }
         SwitchRow("Contacts", settings.searchContacts, subtitle = "Finds people by name; asks for the Contacts permission") { on ->
-            if (on && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (on && !context.hasPermission(Manifest.permission.READ_CONTACTS)) {
                 contactsPermission.launch(Manifest.permission.READ_CONTACTS)
             } else {
                 viewModel.update { it.copy(searchContacts = on) }

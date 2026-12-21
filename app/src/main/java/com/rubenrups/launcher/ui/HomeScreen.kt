@@ -1859,7 +1859,7 @@ internal fun openMediaApp(context: Context, controller: MediaController) {
     val opened = controller.sessionActivity?.sendAllowingLaunch(context) == true
     if (!opened) {
         context.packageManager.getLaunchIntentForPackage(controller.packageName)?.let {
-            runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            context.safeStart(it)
         }
     }
 }
@@ -1880,7 +1880,7 @@ private fun HeaderText(text: String, sizeSp: Int = 16, onClick: () -> Unit) {
 
 private fun startSafely(context: Context, intent: Intent) {
     // Not every phone has every app (no calendar, no battery screen…); a tap should just do nothing then.
-    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    context.safeStart(intent)
 }
 
 @Composable

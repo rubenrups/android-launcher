@@ -18,7 +18,7 @@ import com.rubenrups.launcher.data.GeoFix
 internal val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 internal fun hasLocationPermission(context: Context): Boolean =
-    LOCATION_PERMISSIONS.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    LOCATION_PERMISSIONS.any { context.hasPermission(it) }
 
 /**
  * Follows the phone's position while this is on screen (and only then, so it needs just the "while using the app"

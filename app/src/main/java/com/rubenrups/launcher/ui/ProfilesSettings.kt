@@ -114,7 +114,7 @@ private fun ProfileEditor(
     }
     fun chooseDevice() {
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            !context.hasPermission(Manifest.permission.BLUETOOTH_CONNECT)
         if (needsPermission) bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) else pickingDevice = true
     }
 

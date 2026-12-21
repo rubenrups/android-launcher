@@ -1,5 +1,6 @@
 package com.rubenrups.launcher.data
 
+import com.rubenrups.launcher.ui.hasPermission
 import android.content.Context
 import android.content.Intent
 import android.provider.ContactsContract
@@ -210,7 +211,7 @@ object ContactSearch {
     /** Up to [limit] contacts whose name matches. Needs the contacts permission; returns nothing without it. */
     fun find(context: Context, query: String, limit: Int = 3): List<ContactHit> {
         if (query.trim().length < 2) return emptyList()
-        if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()
+        if (!context.hasPermission(android.Manifest.permission.READ_CONTACTS)) return emptyList()
         val uri = android.net.Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, android.net.Uri.encode(query.trim()))
         val found = ArrayList<ContactHit>()
         runCatching {
