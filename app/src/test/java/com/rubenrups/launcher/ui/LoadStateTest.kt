@@ -29,7 +29,7 @@ class LoadStateTest {
     fun fetchSuccessIsData() = assertEquals(Load.Data(listOf(1)), fetchLoad(Load.Loading, listOf(1), "x"))
 
     @Test
-    fun fetchFailureFromLoadingIsError() = assertEquals(Load.Error<List<Int>>("x"), fetchLoad(Load.Loading, null, "x"))
+    fun fetchFailureFromLoadingIsError() = assertEquals(Load.Error<List<Int>>("x"), fetchLoad<Int>(Load.Loading, null, "x"))
 
     @Test
     fun fetchFailureKeepsLastData() {
