@@ -81,20 +81,29 @@ fun openWeatherSearch(context: android.content.Context, city: String) {
 
 /** The next hours of weather for the dashboard; empty when weather is off, no city is set, or the lookup fails. */
 @Composable
-fun rememberHourlyWeather(enabled: Boolean, city: String, fahrenheit: Boolean): List<HourlyPoint> {
-    val hours by produceState<List<HourlyPoint>>(emptyList(), enabled, city, fahrenheit) {
-        value = emptyList()
+fun rememberHourlyWeather(enabled: Boolean, city: String, fahrenheit: Boolean): List<HourlyPoint> =
+    when (val load = rememberHourlyLoad(enabled, city, fahrenheit)) {
+        is Load.Data -> load.value
+        is Load.Error -> load.stale.orEmpty()
+        Load.Loading -> emptyList()
+    }
+
+/** Like [rememberHourlyWeather] but distinguishes loading from a failed fetch (offline), keeping the last good hours. */
+@Composable
+fun rememberHourlyLoad(enabled: Boolean, city: String, fahrenheit: Boolean): Load<List<HourlyPoint>> {
+    val load by produceState<Load<List<HourlyPoint>>>(Load.Loading, enabled, city, fahrenheit) {
+        value = Load.Loading
         if (!enabled || city.isBlank()) return@produceState
         delay(800)
         while (true) {
             val fresh = withContext(Dispatchers.IO) {
                 runCatching { WeatherClient.fetchHourly(city.trim(), fahrenheit) }.getOrNull()
             }
-            if (!fresh.isNullOrEmpty()) value = fresh
-            delay(30 * 60_000L)
+            value = fetchLoad(value, fresh, "Can't reach the weather service.")
+            delay(if (value is Load.Error) 2 * 60_000L else 30 * 60_000L)
         }
     }
-    return hours
+    return load
 }
 
 /**
