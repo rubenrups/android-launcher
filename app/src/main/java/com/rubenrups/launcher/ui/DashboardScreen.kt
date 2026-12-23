@@ -1434,6 +1434,19 @@ private fun RoadWarningCard(item: NotificationItem) {
     }
 }
 
+/** One thin line, "Arrival 17:42 - +6 min", from the Google Maps notification. Late arrivals use the accent colour. */
+@Composable
+private fun EtaStrip(eta: NavEta) {
+    val half = LocalHalfCard.current
+    Text(
+        eta.line(),
+        color = if (eta.delayMin > 0) Accent else Color.White,
+        fontSize = if (half) 18.sp else 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.08f), CardShape).padding(horizontal = 16.dp, vertical = if (half) 8.dp else 10.dp),
+    )
+}
+
+
 /**
  * Minutes until the windshield is clear, from the outside temperature ([DefrostEstimate]). Only shows a number below
  * 3 °C; otherwise the card stays dim and empty. The temperature comes from the device's last known location when
@@ -1481,11 +1494,3 @@ private fun lastKnownLocation(context: android.content.Context): android.locatio
     return manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
         .maxByOrNull { it.time }
 }
-/** One thin line, "Arrival 17:42 - +6 min", from the Google Maps notification. Late arrivals use the accent colour. */
-private fun EtaStrip(eta: NavEta) {
-    Text(
-        eta.line(),
-        color = if (eta.delayMin > 0) Accent else Color.White,
-        fontSize = if (half) 18.sp else 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.08f), CardShape).padding(horizontal = 16.dp, vertical = if (half) 8.dp else 10.dp),
-    )
