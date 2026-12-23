@@ -23,3 +23,32 @@ class DrawerFolderPrefsTest {
         assertEquals(s, s.copy())
     }
 }
+
+class DrawerShowFolderAppsTest {
+    private val keys = listOf("a", "b", "c", "d")
+    private val folders = listOf(AppFolder("f1", "F", listOf("b", "c")))
+
+    @Test
+    fun defaultIsOff() = assertFalse(LauncherSettings().drawerShowFolderApps)
+
+    @Test
+    fun offListsOnlyLooseApps() {
+        assertEquals(listOf("a", "d"), DrawerSort.listedAppKeys(keys, folders, false))
+    }
+
+    @Test
+    fun onAlsoListsFolderedApps() {
+        assertEquals(keys, DrawerSort.listedAppKeys(keys, folders, true))
+    }
+
+    @Test
+    fun drawerButtonIsAlwaysExcluded() {
+        assertEquals(listOf("a", "b", "c"), DrawerSort.listedAppKeys(keys, folders, true, excludeKey = "d"))
+    }
+
+    @Test
+    fun appInTwoFoldersStillGivesOneRow() {
+        val dup = folders + AppFolder("f2", "G", listOf("c", "d"))
+        assertEquals(keys, DrawerSort.listedAppKeys(keys, dup, true))
+    }
+}
