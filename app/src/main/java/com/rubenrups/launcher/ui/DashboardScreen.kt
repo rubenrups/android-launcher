@@ -1441,12 +1441,18 @@ private fun RowScope.SkipButton(label: String, description: String, enabled: Boo
         Text(label, color = if (enabled) Accent else Color.White, fontSize = if (half) 30.sp else 48.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
+
+/**
  * The latest Google Maps road warning as one big line in an amber (red for something on the road) strip. Tapping opens
  * Maps. It silently appears and goes away with the notification; it makes no sound or vibration of its own.
+ */
+@Composable
 private fun RoadWarningCard(item: NotificationItem) {
     val context = LocalContext.current
+    val half = LocalHalfCard.current
     val tone = if (RoadWarning.isSevere(item)) Color(0xFFFF5252) else Color(0xFFFFB300)
     Row(
+        Modifier
             .fillMaxWidth()
             .background(tone.copy(alpha = 0.18f), CardShape)
             .border(2.dp, tone, CardShape)
@@ -1460,17 +1466,24 @@ private fun RoadWarningCard(item: NotificationItem) {
             }
             .padding(horizontal = if (half) 12.dp else 16.dp, vertical = if (half) 12.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text("⚠", color = tone, fontSize = if (half) 26.sp else 40.sp, modifier = Modifier.padding(end = 12.dp))
         Text(
             RoadWarning.line(item),
             color = Color.White, fontSize = if (half) 18.sp else 30.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
+    }
+}
+
 /** One thin line, "Arrival 17:42 - +6 min", from the Google Maps notification. Late arrivals use the accent colour. */
+@Composable
 private fun EtaStrip(eta: NavEta) {
+    val half = LocalHalfCard.current
     Text(
         eta.line(),
         color = if (eta.delayMin > 0) Accent else Color.White,
         fontSize = if (half) 18.sp else 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.08f), CardShape).padding(horizontal = 16.dp, vertical = if (half) 8.dp else 10.dp),
     )
+}
