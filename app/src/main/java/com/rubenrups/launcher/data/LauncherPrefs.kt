@@ -183,6 +183,8 @@ data class LauncherSettings(
     val drawerFoldersPosition: String = DrawerSort.FOLDERS_TOP,
     /** Drawer folders open as a popup (true) or expand inline in the list layout (false). */
     val drawerFolderPopup: Boolean = true,
+    /** Also list apps that live inside a folder as plain rows in the drawer list (they stay in their folder too). */
+    val drawerShowFolderApps: Boolean = false,
     /** With inline folders: every folder starts expanded when the drawer opens. */
     val drawerInlineAlwaysOpen: Boolean = false,
     /** Remember which app you pick for each search and show those first (see [SearchLearning]). */
@@ -621,6 +623,7 @@ class LauncherPrefs(context: Context) {
         carVolumeRing = prefs.getBoolean(KEY_CAR_VOLUME_RING, false),
         folderPopupOnHome = prefs.getBoolean(KEY_FOLDER_POPUP, true),
         drawerFolderPopup = prefs.getBoolean(KEY_DRAWER_FOLDER_POPUP, true),
+        drawerShowFolderApps = prefs.getBoolean(KEY_DRAWER_SHOW_FOLDER_APPS, false),
         drawerInlineAlwaysOpen = prefs.getBoolean(KEY_DRAWER_INLINE_ALWAYS_OPEN, false),
         swipeLeftApp = prefs.getString(KEY_SWIPE_LEFT, "").orEmpty(),
         swipeRightApp = prefs.getString(KEY_SWIPE_RIGHT, "").orEmpty(),
@@ -818,6 +821,7 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_VOLUME_RING, s.carVolumeRing)
             .putBoolean(KEY_FOLDER_POPUP, s.folderPopupOnHome)
             .putBoolean(KEY_DRAWER_FOLDER_POPUP, s.drawerFolderPopup)
+            .putBoolean(KEY_DRAWER_SHOW_FOLDER_APPS, s.drawerShowFolderApps)
             .putBoolean(KEY_DRAWER_INLINE_ALWAYS_OPEN, s.drawerInlineAlwaysOpen)
             .putString(KEY_SWIPE_LEFT, s.swipeLeftApp)
             .putString(KEY_SWIPE_RIGHT, s.swipeRightApp)
@@ -1109,6 +1113,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_NOTIFS = "car_notifications"
         const val KEY_FOLDER_POPUP = "folder_popup_on_home"
         const val KEY_DRAWER_FOLDER_POPUP = "drawer_folder_popup"
+        const val KEY_DRAWER_SHOW_FOLDER_APPS = "drawer_show_folder_apps"
         const val KEY_DRAWER_INLINE_ALWAYS_OPEN = "drawer_inline_always_open"
         const val KEY_SWIPE_LEFT = "swipe_left_app"
         const val KEY_SWIPE_RIGHT = "swipe_right_app"
