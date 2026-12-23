@@ -1232,12 +1232,13 @@ private fun DashboardPage(
             }
             Hint("Most used counts apps opened from the launcher. The card itself is switched on or off in the list below.")
         }
-    Group("Skip card") {
-        SwitchRow(
-            "Show skip buttons",
-            settings.carSkipOn,
-            subtitle = "Big back 15 s, forward 30 s and next track for podcasts and audiobooks. Buttons the player doesn't support are dimmed",
-        ) { v -> viewModel.update { it.copy(carSkipOn = v) } }
+        Group("Skip card") {
+            SwitchRow(
+                "Show skip buttons",
+                settings.carSkipOn,
+                subtitle = "Big back 15 s, forward 30 s and next track for podcasts and audiobooks. Buttons the player doesn't support are dimmed",
+            ) { v -> viewModel.update { it.copy(carSkipOn = v) } }
+        }
     }
 }
 
