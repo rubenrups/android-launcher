@@ -1467,9 +1467,15 @@ private fun OnThisDayCard(settings: LauncherSettings) {
         }
     }
 }
+
+/**
  * The latest Google Maps road warning as one big line in an amber (red for something on the road) strip. Tapping opens
  * Maps. It silently appears and goes away with the notification; it makes no sound or vibration of its own.
+ */
+@Composable
 private fun RoadWarningCard(item: NotificationItem) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
     val tone = if (RoadWarning.isSevere(item)) Color(0xFFFF5252) else Color(0xFFFFB300)
     Row(
         Modifier
@@ -1482,6 +1488,8 @@ private fun RoadWarningCard(item: NotificationItem) {
                     context.packageManager.getLaunchIntentForPackage(item.packageName)?.let {
                         runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
+                }
+            }
             .padding(horizontal = if (half) 12.dp else 16.dp, vertical = if (half) 12.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1491,11 +1499,17 @@ private fun RoadWarningCard(item: NotificationItem) {
             color = Color.White, fontSize = if (half) 18.sp else 30.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
+    }
+}
+
 /** One thin line, "Arrival 17:42 - +6 min", from the Google Maps notification. Late arrivals use the accent colour. */
+@Composable
 private fun EtaStrip(eta: NavEta) {
+    val half = LocalHalfCard.current
     Text(
         eta.line(),
         color = if (eta.delayMin > 0) Accent else Color.White,
         fontSize = if (half) 18.sp else 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.08f), CardShape).padding(horizontal = 16.dp, vertical = if (half) 8.dp else 10.dp),
     )
+}
