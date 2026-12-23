@@ -1,8 +1,6 @@
 package com.rubenrups.launcher.ui
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -37,15 +35,6 @@ object PermissionRules {
 }
 
 private const val PREFS = "permission_ask"
-
-private fun Context.findActivity(): Activity? {
-    var c: Context? = this
-    while (c is ContextWrapper) {
-        if (c is Activity) return c
-        c = c.baseContext
-    }
-    return null
-}
 
 /** Opens this app's page in system settings, where a permanently denied permission can be switched on. */
 fun openAppPermissionSettings(context: Context) {
