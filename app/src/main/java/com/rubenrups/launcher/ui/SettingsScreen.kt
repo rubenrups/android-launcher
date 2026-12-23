@@ -1035,8 +1035,10 @@ private fun AgendaRailCardGroup(viewModel: LauncherViewModel, settings: Launcher
 }
 
 /** The road-warning strip: on/off, above or below navigation, and the keywords that decide what counts as a warning. */
+@Composable
 private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
     Group("Road warning card") {
+        SwitchRow(
             "Show Maps road warnings",
             settings.carWarnOn,
             subtitle = "A highlighted strip while Google Maps has an incident, object or police warning up. Uses notification access",
@@ -1051,6 +1053,10 @@ private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: Launche
                     "Defaults: " + RoadWarning.DEFAULT_KEYWORDS.joinToString(", ") + ". It hides itself when the notification goes " +
                     "away or when the navigation card is hidden, and never makes a sound."
             )
+        }
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
