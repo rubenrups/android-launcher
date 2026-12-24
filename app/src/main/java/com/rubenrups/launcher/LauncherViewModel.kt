@@ -653,6 +653,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         s.copy(folders = s.folders.map { if (it.id == folderId) it.copy(icon = icon) else it })
     }
 
+    fun setFolderShowInDrawer(folderId: String, show: Boolean) = update { s ->
+        s.copy(folders = s.folders.map { if (it.id == folderId) it.copy(showInDrawer = show) else it })
+    }
+
     fun swapInFolder(folderId: String, keyA: String, keyB: String) = update { s ->
         s.copy(folders = s.folders.map { f ->
             val i = f.appKeys.indexOf(keyA)

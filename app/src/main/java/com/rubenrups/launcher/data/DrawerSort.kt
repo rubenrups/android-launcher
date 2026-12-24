@@ -26,7 +26,11 @@ object DrawerSort {
      * should not happen) still yields a single row. [excludeKey] is left out (the drawer button itself).
      */
     fun listedAppKeys(allKeys: List<String>, folders: List<AppFolder>, showFolderApps: Boolean, excludeKey: String? = null): List<String> {
-        val inFolder = if (showFolderApps) emptySet() else folders.flatMapTo(HashSet()) { it.appKeys }
+        // The global setting is a blanket; a folder's own showInDrawer forces just its apps in, never cancels the blanket.
+        val inFolder = if (showFolderApps) emptySet() else {
+            val shown = folders.filter { it.showInDrawer }.flatMapTo(HashSet()) { it.appKeys }
+            folders.flatMapTo(HashSet()) { it.appKeys } - shown
+        }
         return allKeys.filter { it !in inFolder && it != excludeKey }.distinct()
     }
 

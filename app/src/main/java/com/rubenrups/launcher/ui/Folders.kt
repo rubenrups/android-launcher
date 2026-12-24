@@ -206,6 +206,16 @@ fun FolderDialog(
                         FolderApp(entry, app, index, viewModel, favouriteKeys, textSp, false, onDismiss, Modifier.fillMaxWidth())
                     }
                 }
+                val showInDrawer = settings.folders.firstOrNull { it.id == entry.folder.id }?.showInDrawer ?: entry.folder.showInDrawer
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { viewModel.setFolderShowInDrawer(entry.folder.id, !showInDrawer) }
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Show apps in the drawer list", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Checkbox(checked = showInDrawer, onCheckedChange = { viewModel.setFolderShowInDrawer(entry.folder.id, it) })
+                }
                 PickerRow("+ Add apps") { picking = true }
             }
         }

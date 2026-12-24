@@ -34,6 +34,8 @@ data class AppFolder(
     val sort: FolderSort = FolderSort.A_Z,
     /** An emoji or symbol shown instead of the app count; null means "show the count". */
     val icon: String? = null,
+    /** Per-folder opt-in: list this folder's apps in the main drawer list (on top of the global drawerShowFolderApps). */
+    val showInDrawer: Boolean = false,
 ) {
     /** Key used in the favourites list; app keys are component names so can never collide with this. */
     val key: String get() = FOLDER_PREFIX + id
