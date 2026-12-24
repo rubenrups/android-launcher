@@ -207,6 +207,10 @@ fun FolderDialog(
                     }
                 }
                 PickerRow("+ Add apps") { picking = true }
+                SwitchRow(
+                    "Show apps in the drawer list",
+                    settings.folders.firstOrNull { it.id == entry.folder.id }?.showInDrawer ?: entry.folder.showInDrawer,
+                ) { on -> viewModel.setFolderShowInDrawer(entry.folder.id, on) }
             }
         }
     }
