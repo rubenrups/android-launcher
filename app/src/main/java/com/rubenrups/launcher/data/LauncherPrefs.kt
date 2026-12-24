@@ -54,6 +54,7 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val ONTHISDAY = "onthisday"
     const val WARNING = "roadwarning"
     const val DIE = "die"
 
@@ -80,6 +81,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
+        ONTHISDAY to "On this day ticker",
         ETA to "Arrival strip",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
@@ -385,6 +387,9 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The "On this day" ticker card: switched on in settings; [carOtdSeconds] is how long each bite stays (30-60). */
+    val carOtdOn: Boolean = false,
+    val carOtdSeconds: Int = OnThisDay.DEFAULT_SECONDS,
     /** The decider die card: switched on in settings; the chosen mode (a [DieMode] key) is remembered across restarts. */
     val carDieOn: Boolean = false,
     val carDieMode: String = DieMode.COIN.key,
@@ -704,6 +709,8 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carOtdOn = prefs.getBoolean(KEY_CAR_OTD_ON, false),
+        carOtdSeconds = OnThisDay.clampSeconds(prefs.getInt(KEY_CAR_OTD_SECONDS, OnThisDay.DEFAULT_SECONDS)),
         carWarnOn = prefs.getBoolean(KEY_CAR_WARN_ON, true),
         carWarnBelow = prefs.getBoolean(KEY_CAR_WARN_BELOW, false),
         carWarnKeywords = prefs.getString(KEY_CAR_WARN_KEYWORDS, "").orEmpty(),
@@ -901,6 +908,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putBoolean(KEY_CAR_OTD_ON, s.carOtdOn)
+            .putInt(KEY_CAR_OTD_SECONDS, OnThisDay.clampSeconds(s.carOtdSeconds))
             .putBoolean(KEY_CAR_WARN_ON, s.carWarnOn)
             .putBoolean(KEY_CAR_WARN_BELOW, s.carWarnBelow)
             .putString(KEY_CAR_WARN_KEYWORDS, s.carWarnKeywords)
@@ -1210,6 +1219,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_OTD_ON = "car_otd_on"
+        const val KEY_CAR_OTD_SECONDS = "car_otd_seconds"
         const val KEY_CAR_WARN_ON = "car_warn_on"
         const val KEY_CAR_WARN_BELOW = "car_warn_below"
         const val KEY_CAR_WARN_KEYWORDS = "car_warn_keywords"

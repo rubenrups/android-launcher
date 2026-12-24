@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
+import com.rubenrups.launcher.data.OnThisDay
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -999,6 +1000,24 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch for the "On this day" ticker card, and how long each history bite stays. */
+@Composable
+private fun OnThisDayCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("On this day card") {
+        SwitchRow(
+            "Show a history ticker",
+            settings.carOtdOn,
+            subtitle = "One \"On this day in ...\" bite at a time, from Wikipedia. Fetched once a day; offline shows the last day it loaded",
+        ) { v -> viewModel.update { it.copy(carOtdOn = v) } }
+        if (settings.carOtdOn) {
+            SliderRow(
+                "Seconds per bite", "${settings.carOtdSeconds} s",
+                settings.carOtdSeconds.toFloat(), OnThisDay.SECONDS_RANGE.first.toFloat()..OnThisDay.SECONDS_RANGE.last.toFloat(),
+            ) { v -> viewModel.update { it.copy(carOtdSeconds = OnThisDay.clampSeconds(v.roundToInt())) } }
+        }
+    }
+}
+
 /** The road-warning strip: on/off, above or below navigation, and the keywords that decide what counts as a warning. */
 @Composable
 private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
@@ -1237,6 +1256,7 @@ private fun DashboardPage(
             }
             Hint("Most used counts apps opened from the launcher. The card itself is switched on or off in the list below.")
         }
+    OnThisDayCardGroup(viewModel, settings)
     }
 }
 
