@@ -52,3 +52,43 @@ class DrawerShowFolderAppsTest {
         assertEquals(keys, DrawerSort.listedAppKeys(keys, dup, true))
     }
 }
+
+class DrawerShowInDrawerPerFolderTest {
+    private val keys = listOf("a", "b", "c", "d")
+    private fun folder(id: String, on: Boolean, vararg apps: String) = AppFolder(id, id, apps.toList(), showInDrawer = on)
+
+    @Test
+    fun defaultsToOff() = assertFalse(AppFolder("f", "F", emptyList()).showInDrawer)
+
+    @Test
+    fun globalOffFolderOffUnchanged() {
+        assertEquals(listOf("a", "d"), DrawerSort.listedAppKeys(keys, listOf(folder("f1", false, "b", "c")), false))
+    }
+
+    @Test
+    fun globalOffFolderOnIncluded() {
+        assertEquals(keys, DrawerSort.listedAppKeys(keys, listOf(folder("f1", true, "b", "c")), false))
+    }
+
+    @Test
+    fun globalOnFolderOffIncluded() {
+        assertEquals(keys, DrawerSort.listedAppKeys(keys, listOf(folder("f1", false, "b", "c")), true))
+    }
+
+    @Test
+    fun globalOnFolderOnIncluded() {
+        assertEquals(keys, DrawerSort.listedAppKeys(keys, listOf(folder("f1", true, "b", "c")), true))
+    }
+
+    @Test
+    fun onlyTheToggledFolderIsIncluded() {
+        val two = listOf(folder("f1", true, "b"), folder("f2", false, "c"))
+        assertEquals(listOf("a", "b", "d"), DrawerSort.listedAppKeys(keys, two, false))
+    }
+
+    @Test
+    fun toggledFolderStillDedupesAndKeepsExclude() {
+        val dup = listOf(folder("f1", true, "b", "c"), folder("f2", true, "c", "d"))
+        assertEquals(listOf("a", "b", "c"), DrawerSort.listedAppKeys(keys, dup, false, excludeKey = "d"))
+    }
+}

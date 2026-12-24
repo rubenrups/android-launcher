@@ -628,6 +628,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
+    /** Whether the folder's apps also get a plain row in the drawer list (the per-folder counterpart of the global setting). */
+    fun setFolderShowInDrawer(folderId: String, show: Boolean) = update { s ->
+        s.copy(folders = s.folders.map { f -> if (f.id == folderId) f.copy(showInDrawer = show) else f })
+    }
+
     fun removeFromFolder(app: AppInfo) = update { s ->
         s.copy(folders = s.folders.map { it.copy(appKeys = it.appKeys - app.key) })
     }
