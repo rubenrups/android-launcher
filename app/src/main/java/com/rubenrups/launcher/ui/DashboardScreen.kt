@@ -154,7 +154,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val battery = rememberBatteryPercent()
     val weather = rememberWeather(settings.showWeather, settings.weatherCity, settings.weatherFahrenheit)
     val nextEvent = rememberNextEvent(settings.showCalendar)
-    val hours = rememberHourlyWeather(settings.showWeather, settings.weatherCity, settings.weatherFahrenheit)
+    val hoursLoad = rememberHourlyLoad(settings.showWeather, settings.weatherCity, settings.weatherFahrenheit)
     val wide = LocalConfiguration.current.screenWidthDp >= 600
 
     // Keep the screen on while car mode is up (it is meant to be glanced at, not tapped awake).
@@ -203,10 +203,12 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     val warning = if (settings.carWarnOn && DashboardModules.NAVIGATION !in settings.dashboardHidden) RoadWarning.latest(notifications, settings.carWarnKeywords) else null
     val collapsed = { key: String, empty: Boolean -> CardDisplay.collapses(key, empty, settings.dashboardEmptyFlipped) }
     // Read here (not inside the card) so an empty agenda can collapse; the card still gets its events from this list.
-    val agenda = rememberAgenda(CalendarReader.hasPermission(context), settings.agendaCount, settings.agendaAllDay)
+    var calendarGranted by remember { mutableStateOf(CalendarReader.hasPermission(context)) }
+    val askCalendar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { calendarGranted = it }
+    val agenda = rememberAgenda(calendarGranted, settings.agendaCount, settings.agendaAllDay)
     val visibleNow = DashboardModules.reconcileOrder(settings.dashboardOrder).filter { key ->
         key !in settings.dashboardHidden && when (key) {
-            DashboardModules.WEATHER -> hours.isNotEmpty()
+            DashboardModules.WEATHER -> weatherVisible(hoursLoad)
             DashboardModules.RECENTS -> settings.topAppKeys(settings.carRecentsSource).isNotEmpty()
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
@@ -217,8 +219,8 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.WARNING -> warning != null
             // Empty render while Maps navigation is off or its notification cannot be read.
             DashboardModules.ETA -> eta != null
-            // The calendar permission is asked for with the agenda or next-event switch in the home settings.
-            DashboardModules.AGENDA -> CalendarReader.hasPermission(context) && !collapsed(key, agenda.isEmpty())
+            // Without calendar access the card stays and offers to ask for it.
+            DashboardModules.AGENDA -> !calendarGranted || !collapsed(key, agenda.isEmpty())
             // Empty and connected: nothing to show, so the card stays out of the way (unless "Hide card when empty" is off).
             DashboardModules.NOTIFICATIONS -> !collapsed(key, notifications.isEmpty() && listenerConnected)
             DashboardModules.MEDIA -> !collapsed(key, media == null)
@@ -249,7 +251,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // While a route is active: the next turn. Otherwise: one-tap destinations.
             DashboardModules.NAVIGATION ->
                 navigation?.let { NavigationCard(it, big = true) } ?: NavigateCard(settings.destinations, openSettingsFor(key))
-            DashboardModules.WEATHER -> HourlyCard(hours, settings.weatherCity)
+            DashboardModules.WEATHER -> HourlyCard(hoursLoad, settings.weatherCity)
             DashboardModules.APPS -> QuickAppsCard(viewModel, settings.carApps, openSettingsFor(key))
             DashboardModules.CALLS -> CallsCard(settings.callContacts, settings.callDirect, openSettingsFor(key))
             DashboardModules.QUICK -> QuickSettingsCard(viewModel)
@@ -257,9 +259,9 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.CLOCK -> ClockCard()
             DashboardModules.RECENTS -> RecentAppsCard(viewModel, settings)
             DashboardModules.STATS -> StatTiles(battery, weather, nextEvent?.text)
+            DashboardModules.AGENDA -> AgendaCard(agenda, calendarGranted) { askCalendar.launch(android.Manifest.permission.READ_CALENDAR) }
             DashboardModules.SKIP -> SkipCard(media)
             DashboardModules.PARKED -> ParkedCard(viewModel, settings.parkedSpot, settings.carParkedOn)
-            DashboardModules.AGENDA -> AgendaCard(agenda)
             DashboardModules.SPEEDO -> SpeedometerCard(settings.carSpeedoMph, settings.carSpeedoGauge, settings.carSpeedoMax)
             DashboardModules.DIE -> DeciderDieCard(viewModel, settings.carDieMode)
             DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
@@ -481,7 +483,10 @@ private fun GlucoseCard(viewModel: LauncherViewModel, onOpenSettings: () -> Unit
             "Glucose · ${glucoseUnit(settings.glucoseMmol)}",
         )
         if (latest == null) {
-            Text(if (state.error == null) "Loading…" else "No reading", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light)
+            when (glucoseLoad(state)) {
+                is Load.Error -> Text("Offline · can't reach LibreLinkUp", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Light)
+                else -> Text("Loading…", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light)
+            }
         } else {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -499,7 +504,7 @@ private fun GlucoseCard(viewModel: LauncherViewModel, onOpenSettings: () -> Unit
             }
         }
         state.error?.let {
-            Text(it, color = Color(0xFFFFB74D), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("$it Tap to retry.", color = Color(0xFFFFB74D), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -594,13 +599,24 @@ private fun freeStorage(context: Context): String? = runCatching {
 
 /** The next 12 hours in two-hour steps: time, weather emoji, temperature. */
 @Composable
-private fun HourlyCard(hours: List<HourlyPoint>, city: String) {
+private fun HourlyCard(load: Load<List<HourlyPoint>>, city: String) {
+    val hours = when (load) {
+        is Load.Data -> load.value
+        is Load.Error -> load.stale.orEmpty()
+        Load.Loading -> emptyList()
+    }
     val context = LocalContext.current
     Card(
         onClick = { openWeatherSearch(context, city) },
     ) {
         CardTitle("Weather · $city")
         TitleGap(8.dp)
+        if (load is Load.Error) {
+            Text(
+                if (hours.isEmpty()) "Offline · ${load.message}" else "Offline · showing the last forecast",
+                color = Color(0xFFFFB74D), fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
         // Half width fits three hours across, so the twelve hours wrap onto a second line instead of being squeezed.
         val half = LocalHalfCard.current
         (if (half) hours.chunked(HALF_HOURS_PER_ROW) else listOf(hours)).forEachIndexed { index, rowHours ->
@@ -741,13 +757,16 @@ private fun ParkedButton(label: String, onClick: () -> Unit) {
 
 /** The next few calendar events, big enough to read at a glance; tap one to open it. */
 @Composable
-private fun AgendaCard(events: List<AgendaEvent>) {
+private fun AgendaCard(events: List<AgendaEvent>, hasPermission: Boolean, onAsk: () -> Unit) {
     val context = LocalContext.current
     val format = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
     val half = LocalHalfCard.current
-    Card {
+    val mode = agendaMode(hasPermission, events.size)
+    Card(onClick = if (mode == AgendaMode.NEEDS_PERMISSION) onAsk else null) {
         CardTitle("📅 Agenda")
-        if (events.isEmpty()) {
+        if (mode == AgendaMode.NEEDS_PERMISSION) {
+            Text("Grant calendar access →", color = Color.White, fontSize = if (half) 15.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp))
+        } else if (events.isEmpty()) {
             Text("Nothing coming up", color = Color.White.copy(alpha = 0.6f), fontSize = if (half) 15.sp else 18.sp, modifier = Modifier.padding(vertical = 10.dp))
         }
         events.forEach { event ->
