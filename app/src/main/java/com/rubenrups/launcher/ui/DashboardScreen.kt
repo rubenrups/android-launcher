@@ -283,6 +283,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             ) { content(key) }
         }
     }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
@@ -346,6 +347,8 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
     ) {
         // One packing grid for every screen: two columns on a phone, four on a wide screen. A half-width card takes one
         // column and a full-width card two (half of a wide screen), so full-width cards stay in step with each other.
+        // Room under the glare dial, which floats over the scrolling cards.
+        if (settings.carGlareOn) Spacer(Modifier.height(26.dp))
         GridFlow(columns = if (wide) 4 else 2, gap = 14.dp, modifier = Modifier.fillMaxWidth()) {
             visible.forEach { k -> key(k) { Box(Modifier.gridSpan(if (k in settings.dashboardHalf) 1 else 2)) { slot(k) } } }
         }
@@ -355,6 +358,9 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
         )
+    }
+    // Ambient, not a card: stays put over the (scrolling) cards and never takes a touch.
+    if (settings.carGlareOn) GlareDial(settings, Modifier.align(Alignment.TopCenter).windowInsetsPadding(launcherInsets()))
     }
 }
 
