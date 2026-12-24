@@ -1,6 +1,10 @@
 package com.rubenrups.launcher.notifications
 
 import android.app.PendingIntent
+import android.app.RemoteInput
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import android.graphics.Bitmap
 import android.media.session.MediaController
 import android.media.session.PlaybackState
@@ -17,7 +21,24 @@ data class NotificationItem(
     val postTime: Long,
     /** Tapping it should also clear it (the app asked for that). */
     val autoCancel: Boolean,
+    /** The notification's direct-reply action, when the app offers one. */
+    val reply: ReplyAction? = null,
 )
+
+/** A notification's direct-reply action: the intent to fire and the text input it expects the answer in. */
+class ReplyAction(val intent: PendingIntent, val input: RemoteInput) {
+    /** Sends [text] as the answer. False when the app has since withdrawn the action. */
+    fun send(context: Context, text: String): Boolean {
+        val fill = Intent()
+        RemoteInput.addResultsToIntent(arrayOf(input), fill, Bundle().apply { putCharSequence(input.resultKey, text) })
+        return try {
+            intent.send(context, 0, fill)
+            true
+        } catch (_: PendingIntent.CanceledException) {
+            false
+        }
+    }
+}
 
 /** The ongoing turn-by-turn notification of a navigation app (Google Maps, Waze). */
 data class NavigationState(
