@@ -875,6 +875,11 @@ private fun DrawerPage(viewModel: LauncherViewModel, settings: LauncherSettings)
                     subtitle = "Folder contents are already expanded when the drawer opens; you can still collapse one by tapping it",
                 ) { v -> viewModel.update { it.copy(drawerInlineAlwaysOpen = v) } }
             }
+            SwitchRow(
+                "Show foldered apps in the list",
+                settings.drawerShowFolderApps,
+                subtitle = "Also list apps that are inside a folder as ordinary rows in the drawer, sorted with the other apps. They stay in their folder too",
+            ) { v -> viewModel.update { it.copy(drawerShowFolderApps = v) } }
             Hint("A folder counts as used when any app inside it is. Mixed in, folders follow the apps' order above.")
         }
         Group("Folder popup in the drawer") {

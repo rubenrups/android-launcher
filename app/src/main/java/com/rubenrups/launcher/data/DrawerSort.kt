@@ -20,6 +20,17 @@ object DrawerSort {
         FOLDERS_MIXED to "Mixed in with the apps",
     )
 
+    /**
+     * Keys of the apps that get their own plain row in the drawer list: every app outside a folder, plus, when
+     * [showFolderApps] is on, the ones inside folders too. An app key listed in more than one folder (it
+     * should not happen) still yields a single row. A folder with [AppFolder.showInDrawer] on lists its apps even when
+     * [showFolderApps] is off; a folder with it off never cancels [showFolderApps]. [excludeKey] is left out (the drawer button itself).
+     */
+    fun listedAppKeys(allKeys: List<String>, folders: List<AppFolder>, showFolderApps: Boolean, excludeKey: String? = null): List<String> {
+        val inFolder = if (showFolderApps) emptySet() else folders.filter { !it.showInDrawer }.flatMapTo(HashSet()) { it.appKeys }
+        return allKeys.filter { it !in inFolder && it != excludeKey }.distinct()
+    }
+
     /** The A-Z scrubber only makes sense when the list really runs alphabetically. */
     fun isAlphabetical(sort: String) = sort == A_Z || sort == Z_A
 
