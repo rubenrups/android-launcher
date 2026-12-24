@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,7 +64,7 @@ fun AppChooserDialog(
                 LazyColumn(state = listState, modifier = Modifier.weight(1f, fill = false).verticalScrollbar(listState)) {
                     if (query.isBlank()) item(key = "nothing") {
                         Text(
-                            "Nothing",
+                            stringResource(R.string.app_chooser_nothing),
                             color = Color.White,
                             fontSize = 17.sp,
                             modifier = Modifier.fillMaxWidth().clickable { onPick(null) }.padding(horizontal = 24.dp, vertical = 14.dp),
@@ -87,7 +89,7 @@ fun AppChooserDialog(
                         }
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text("Cancel") }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) { Text(stringResource(R.string.app_chooser_cancel)) }
             }
         }
     }

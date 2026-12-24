@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -49,7 +51,7 @@ internal fun MindfulGroup(viewModel: LauncherViewModel, settings: LauncherSettin
 
     if (adding) {
         AppChooserDialog(
-            title = "Pause before opening",
+            title = stringResource(R.string.mindful_settings_pause_before_opening),
             viewModel = viewModel,
             onPick = { app ->
                 adding = false
@@ -82,7 +84,7 @@ private fun MindfulRuleDialog(app: AppInfo, initial: MindfulRule, onSave: (Mindf
         title = { Text(app.label) },
         text = {
             Column {
-                Text("Wait: ${pause.roundToInt()} seconds", color = Color.White, fontSize = 15.sp)
+                Text(stringResource(R.string.mindful_settings_wait_seconds, pause.roundToInt()), color = Color.White, fontSize = 15.sp)
                 Slider(value = pause, onValueChange = { pause = it }, valueRange = 0f..30f)
                 Text(
                     if (limit.roundToInt() == 0) "Daily limit: none" else "Daily limit: ${limit.roundToInt()} opens",
@@ -91,19 +93,19 @@ private fun MindfulRuleDialog(app: AppInfo, initial: MindfulRule, onSave: (Mindf
                 Slider(value = limit, onValueChange = { limit = it }, valueRange = 0f..20f)
                 if (limit.roundToInt() > 0) {
                     Column {
-                        Text("Strict: closed once the limit is reached", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+                        Text(stringResource(R.string.mindful_settings_strict_closed_once_the_limit), color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
                         Switch(checked = strict, onCheckedChange = { strict = it })
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(MindfulRule(pause.roundToInt(), limit.roundToInt(), strict && limit.roundToInt() > 0)) }) { Text("Save") }
+            TextButton(onClick = { onSave(MindfulRule(pause.roundToInt(), limit.roundToInt(), strict && limit.roundToInt() > 0)) }) { Text(stringResource(R.string.mindful_settings_save)) }
         },
         dismissButton = {
             Column {
-                TextButton(onClick = onRemove) { Text("Remove") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onRemove) { Text(stringResource(R.string.mindful_settings_remove)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.mindful_settings_cancel)) }
             }
         },
     )

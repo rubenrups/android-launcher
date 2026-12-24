@@ -1,5 +1,7 @@
 package com.rubenrups.launcher.ui
 
+import com.rubenrups.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ContentUris
@@ -523,7 +525,7 @@ private fun HomeContent(
             }
             if (focusActive) {
                 Text(
-                    "🎯 Focus mode is on · tap to pause for an hour",
+                    stringResource(R.string.home_screen_focus_mode_is_on_tap),
                     color = Color.White,
                     fontSize = 14.sp,
                     modifier = SidePadding
@@ -564,18 +566,18 @@ private fun HomeContent(
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (index > 0) {
-                                DropdownMenuItem(text = { Text("Move up") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_move_up)) }, onClick = {
                                     menuOpen = false
                                     viewModel.moveHomeCard(card, -1)
                                 })
                             }
                             if (index < settings.homeCards.lastIndex) {
-                                DropdownMenuItem(text = { Text("Move down") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_move_down)) }, onClick = {
                                     menuOpen = false
                                     viewModel.moveHomeCard(card, 1)
                                 })
                             }
-                            DropdownMenuItem(text = { Text("Remove card") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_remove_card)) }, onClick = {
                                 menuOpen = false
                                 viewModel.removeHomeCard(card)
                             })
@@ -595,18 +597,18 @@ private fun HomeContent(
                         )
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (index > 0) {
-                                DropdownMenuItem(text = { Text("Move up") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_move_up)) }, onClick = {
                                     menuOpen = false
                                     viewModel.moveWidget(id, -1)
                                 })
                             }
                             if (index < settings.widgetIds.lastIndex) {
-                                DropdownMenuItem(text = { Text("Move down") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_move_down)) }, onClick = {
                                     menuOpen = false
                                     viewModel.moveWidget(id, 1)
                                 })
                             }
-                            DropdownMenuItem(text = { Text("Remove widget") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_remove_widget)) }, onClick = {
                                 menuOpen = false
                                 viewModel.removeWidget(id)
                             })
@@ -621,7 +623,7 @@ private fun HomeContent(
             val favouritesContent: @Composable () -> Unit = {
                 if (favourites.isEmpty()) {
                     Text(
-                        "Swipe up and long-press an app\nto add it to your favourites",
+                        stringResource(R.string.home_screen_swipe_up_and_long_press),
                         color = LocalHomeInk.current.copy(alpha = 0.7f),
                         fontSize = 16.sp,
                         style = HomeTextStyle,
@@ -696,10 +698,10 @@ private fun HomeContent(
         notesFor?.let { info ->
             AlertDialog(
                 onDismissRequest = { notesFor = null },
-                title = { Text("What's new in build ${info.build}") },
+                title = { Text(stringResource(R.string.home_screen_what_s_new_in_build, info.build)) },
                 text = { Text(info.notes, modifier = Modifier.verticalScroll(rememberScrollState())) },
-                confirmButton = { TextButton(onClick = { notesFor = null; viewModel.installUpdate() }) { Text("Install") } },
-                dismissButton = { TextButton(onClick = { notesFor = null }) { Text("Later") } },
+                confirmButton = { TextButton(onClick = { notesFor = null; viewModel.installUpdate() }) { Text(stringResource(R.string.home_screen_install)) } },
+                dismissButton = { TextButton(onClick = { notesFor = null }) { Text(stringResource(R.string.home_screen_later)) } },
             )
         }
 
@@ -709,13 +711,13 @@ private fun HomeContent(
             // A zero-size anchor at the finger, so the menu pops up where you pressed.
             Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
                 DropdownMenu(expanded = true, onDismissRequest = { homeMenuAt = null }) {
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_settings)) }, onClick = {
                         homeMenuAt = null
                         onOpenSettings()
                     })
-                    DropdownMenuItem(text = { Text("Add to home…") }, onClick = { addMenuOpen = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_add_to_home)) }, onClick = { addMenuOpen = true })
                     if (favourites.isNotEmpty()) {
-                        DropdownMenuItem(text = { Text("Reorder favourites") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_reorder_favourites)) }, onClick = {
                             homeMenuAt = null
                             editMode = true
                         })
@@ -739,11 +741,11 @@ private fun HomeContent(
                             },
                         )
                     }
-                    DropdownMenuItem(text = { Text("Car mode") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_car_mode)) }, onClick = {
                         homeMenuAt = null
                         viewModel.setDashboardOpen(true)
                     })
-                    DropdownMenuItem(text = { Text("Change wallpaper") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_change_wallpaper)) }, onClick = {
                         homeMenuAt = null
                         runCatching {
                             context.startActivity(
@@ -771,7 +773,7 @@ private fun HomeContent(
                             })
                         }
                         if (HomeMenu.isFull(addEntries)) {
-                            DropdownMenuItem(text = { Text("Home is full") }, enabled = false, onClick = {})
+                            DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_home_is_full)) }, enabled = false, onClick = {})
                         }
                     }
                 }
@@ -934,7 +936,7 @@ private fun SearchButton(onClick: () -> Unit, style: String, sizeDp: Int, opacit
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SearchGlyph(glyph)
-            Text("Search apps", color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+            Text(stringResource(R.string.home_screen_search_apps), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
         }
         "pill" -> Row(
             modifier
@@ -946,7 +948,7 @@ private fun SearchButton(onClick: () -> Unit, style: String, sizeDp: Int, opacit
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SearchGlyph(glyph)
-            Text("Search", color = Color.White, fontSize = 16.sp)
+            Text(stringResource(R.string.home_screen_search), color = Color.White, fontSize = 16.sp)
         }
         else -> Box(
             modifier
@@ -1235,7 +1237,7 @@ private fun FavouritesList(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = alignment) {
         if (editMode) {
             Text(
-                "Drag to reorder  ·  Done",
+                stringResource(R.string.home_screen_drag_to_reorder_done),
                 color = Color.White,
                 fontSize = 14.sp,
                 modifier = SidePadding
@@ -1355,7 +1357,7 @@ private fun FavouritesList(
     }
     favourites.filterIsInstance<FolderEntry>().firstOrNull { it.key == renameFolderKey }?.let { folder ->
         NameDialog(
-            title = "Rename folder",
+            title = stringResource(R.string.home_screen_rename_folder),
             initial = folder.label,
             confirmLabel = "Save",
             onConfirm = {
@@ -1490,39 +1492,39 @@ private fun FavouriteRow(
             if (entry is AppEntry) {
                 AppShortcutItems(entry.app, viewModel) { menuOpen = false }
             }
-            DropdownMenuItem(text = { Text("Reorder") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_reorder)) }, onClick = {
                 menuOpen = false
                 onReorder()
             })
-            DropdownMenuItem(text = { Text("Remove from favourites") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_remove_from_favourites)) }, onClick = {
                 menuOpen = false
                 viewModel.removeFavouriteKey(entry.key)
             })
             when (entry) {
                 is AppEntry -> if (!VirtualApps.isVirtual(entry.app)) {
-                    DropdownMenuItem(text = { Text("App info") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_app_info)) }, onClick = {
                         menuOpen = false
                         viewModel.repository.openAppInfo(entry.app)
                     })
                 }
                 is FolderEntry -> {
-                    DropdownMenuItem(text = { Text("Add apps") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_add_apps)) }, onClick = {
                         menuOpen = false
                         onAddApps()
                     })
-                    DropdownMenuItem(text = { Text("Sort apps…") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_sort_apps)) }, onClick = {
                         menuOpen = false
                         onSortApps()
                     })
-                    DropdownMenuItem(text = { Text("Change icon…") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_change_icon)) }, onClick = {
                         menuOpen = false
                         onChangeIcon()
                     })
-                    DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_rename)) }, onClick = {
                         menuOpen = false
                         onRenameFolder()
                     })
-                    DropdownMenuItem(text = { Text("Delete folder") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_delete_folder)) }, onClick = {
                         menuOpen = false
                         viewModel.deleteFolder(entry.folder)
                     })
@@ -1585,12 +1587,12 @@ internal fun FolderChildRow(
                     if (isFavourite) viewModel.removeFavourite(app) else viewModel.addFavourite(app)
                 },
             )
-            DropdownMenuItem(text = { Text("Remove from folder") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_remove_from_folder)) }, onClick = {
                 menuOpen = false
                 viewModel.removeFromFolder(app)
             })
             if (!VirtualApps.isVirtual(app)) {
-                DropdownMenuItem(text = { Text("App info") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.home_screen_app_info)) }, onClick = {
                     menuOpen = false
                     viewModel.repository.openAppInfo(app)
                 })
@@ -1615,7 +1617,7 @@ internal fun Badge(count: Int) {
 private fun EnableNotificationsPrompt() {
     val context = LocalContext.current
     Text(
-        "Enable notification access →",
+        stringResource(R.string.home_screen_enable_notification_access),
         color = Color.White,
         fontSize = 14.sp,
         modifier = Modifier
@@ -1946,7 +1948,7 @@ private fun UpdateChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "⬆ $text",
+            stringResource(R.string.home_screen_text, text),
             color = Color.White,
             fontSize = 14.sp,
             maxLines = 2,
@@ -1954,7 +1956,7 @@ private fun UpdateChip(
         )
         val notesInfo = (state as? UpdateState.Ready)?.info ?: (state as? UpdateState.Available)?.info
         if (notesInfo != null && notesInfo.notes.isNotBlank()) {
-            Text("What's new", color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { onShowNotes(notesInfo) }.padding(8.dp))
+            Text(stringResource(R.string.home_screen_what_s_new), color = Accent, fontSize = 13.sp, modifier = Modifier.clickable { onShowNotes(notesInfo) }.padding(8.dp))
         }
         if (action) {
             Text("✕", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.clickable { onDismiss(build) }.padding(12.dp))
