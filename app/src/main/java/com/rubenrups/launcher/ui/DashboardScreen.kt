@@ -27,6 +27,7 @@ import com.rubenrups.launcher.data.CallContact
 import com.rubenrups.launcher.data.GeoFix
 import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.AgendaEvent
+import com.rubenrups.launcher.data.AudioRoutes
 import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.DashboardModules
 import com.rubenrups.launcher.data.SpeedSession
@@ -71,6 +72,7 @@ import androidx.compose.ui.platform.LocalView
 import com.rubenrups.launcher.notifications.MediaState
 import com.rubenrups.launcher.notifications.mediaContextLine
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -261,6 +263,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.SPEEDO -> SpeedometerCard(settings.carSpeedoMph, settings.carSpeedoGauge, settings.carSpeedoMax)
             DashboardModules.DIE -> DeciderDieCard(viewModel, settings.carDieMode)
             DashboardModules.WARNING -> warning?.let { RoadWarningCard(it) }
+            DashboardModules.ROUTE -> AudioRouteCard(viewModel, settings)
             DashboardModules.ETA -> eta?.let { EtaStrip(it) }
             else -> Unit
         }
@@ -369,6 +372,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
     DashboardModules.DIE -> "DASHBOARD" to "Decider die card"
     DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
+    DashboardModules.ROUTE -> "DASHBOARD" to "Audio route card"
     DashboardModules.ETA -> "DASHBOARD" to "Cards, in order"
     DashboardModules.AGENDA -> "HOME" to "Agenda"
     DashboardModules.NAVIGATION -> "DASHBOARD" to "Navigation places"
@@ -779,6 +783,81 @@ private fun AgendaCard(events: List<AgendaEvent>, hasPermission: Boolean, onAsk:
                 )
                 Text(event.title, color = Color.White, fontSize = if (half) 15.sp else 20.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+/**
+ * One big tile: the live media output (icon + name) and a tap that flips to the last one used, or cycles when more are
+ * connected. Dimmed with a single output. The system may refuse the switch for another app's playback; then the tap
+ * opens the system output chooser instead and the tile says so.
+ */
+@Composable
+private fun AudioRouteCard(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    val context = LocalContext.current
+    val half = LocalHalfCard.current
+    val source = remember { AudioRouteSource(context) }
+    val state by rememberAudioRoutes(source)
+    var chooserHint by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<com.rubenrups.launcher.data.AudioRoute?>(null) }
+    val active = state.routes.firstOrNull { it.id == state.activeId }
+    val target = AudioRoutes.next(state.routes, state.activeId, settings.carRouteHistory)
+    val enabled = target != null
+
+    // A route that became active (from here or elsewhere) goes to the front of the history.
+    LaunchedEffect(state.activeId) {
+        val id = state.activeId ?: return@LaunchedEffect
+        if (settings.carRouteHistory.firstOrNull() != id) viewModel.update { it.copy(carRouteHistory = AudioRoutes.remember(it.carRouteHistory, id)) }
+        if (pending?.id == id) chooserHint = false
+    }
+    // Give the system a moment to apply the switch; if the route did not change, open its chooser instead.
+    LaunchedEffect(pending) {
+        val wanted = pending ?: return@LaunchedEffect
+        delay(1500)
+        if (!source.isActive(wanted.id)) {
+            chooserHint = true
+            source.openChooser()
+        }
+        pending = null
+    }
+    Card(
+        modifier = Modifier.alpha(if (enabled) 1f else 0.4f),
+        onClick = if (enabled) {
+            {
+                val next = target!!
+                if (source.transferTo(next)) pending = next else {
+                    chooserHint = true
+                    source.openChooser()
+                }
+            }
+        } else null,
+    ) {
+        CardTitle("Audio output")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(active?.let { AudioRouteSource.icon(it.kind) } ?: "🔊", fontSize = if (half) 30.sp else 44.sp)
+            Spacer(Modifier.width(if (half) 10.dp else 16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    active?.label ?: "No output",
+                    color = Color.White,
+                    fontSize = if (half) 18.sp else 28.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    when {
+                        !enabled -> "Only one output"
+                        chooserHint -> "Pick the output in the system list"
+                        else -> "Tap for ${target!!.label}"
+                    },
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = if (half) 12.sp else 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (enabled) Text("⇄", color = Accent, fontSize = if (half) 26.sp else 36.sp)
         }
     }
 }
