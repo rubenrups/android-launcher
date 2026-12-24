@@ -29,6 +29,7 @@ import com.rubenrups.launcher.data.topAppKeys
 import com.rubenrups.launcher.data.AgendaEvent
 import com.rubenrups.launcher.data.CardDisplay
 import com.rubenrups.launcher.data.DashboardModules
+import com.rubenrups.launcher.data.SkipControls
 import com.rubenrups.launcher.data.SpeedSession
 import com.rubenrups.launcher.data.DieMode
 import com.rubenrups.launcher.notifications.RoadWarning
@@ -72,6 +73,7 @@ import com.rubenrups.launcher.notifications.MediaState
 import com.rubenrups.launcher.notifications.mediaContextLine
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -211,6 +213,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             // Only once it has been switched on in settings (that also asks for the location permission).
             DashboardModules.PARKED -> settings.carParkedOn
             DashboardModules.SPEEDO -> settings.carSpeedoOn
+            DashboardModules.SKIP -> settings.carSkipOn
             DashboardModules.DIE -> settings.carDieOn
             // Only while Maps has a warning up; with navigation hidden (e.g. the desk profile) it never shows.
             DashboardModules.WARNING -> warning != null
@@ -257,6 +260,7 @@ fun DashboardScreen(viewModel: LauncherViewModel, onClose: () -> Unit, onOpenSet
             DashboardModules.RECENTS -> RecentAppsCard(viewModel, settings)
             DashboardModules.STATS -> StatTiles(battery, weather, nextEvent?.text)
             DashboardModules.AGENDA -> AgendaCard(agenda, calendarGranted) { askCalendar.launch(android.Manifest.permission.READ_CALENDAR) }
+            DashboardModules.SKIP -> SkipCard(media)
             DashboardModules.PARKED -> ParkedCard(viewModel, settings.parkedSpot, settings.carParkedOn)
             DashboardModules.SPEEDO -> SpeedometerCard(settings.carSpeedoMph, settings.carSpeedoGauge, settings.carSpeedoMax)
             DashboardModules.DIE -> DeciderDieCard(viewModel, settings.carDieMode)
@@ -367,6 +371,7 @@ private fun settingsTargetFor(card: String): Pair<String, String> = when (card) 
     DashboardModules.VOLUME -> "DASHBOARD" to "Volume card"
     DashboardModules.PARKED -> "DASHBOARD" to "Parked car card"
     DashboardModules.SPEEDO -> "DASHBOARD" to "Speedometer card"
+    DashboardModules.SKIP -> "DASHBOARD" to "Skip card"
     DashboardModules.DIE -> "DASHBOARD" to "Decider die card"
     DashboardModules.WARNING -> "DASHBOARD" to "Road warning card"
     DashboardModules.ETA -> "DASHBOARD" to "Cards, in order"
@@ -1408,6 +1413,51 @@ private fun SpeedometerCard(mph: Boolean, showGauge: Boolean, max: Int) {
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+}
+
+/**
+ * Oversized skip buttons for podcasts and audiobooks: back 15 s, forward 30 s and next track, sent to the active
+ * media session. A control the player does not report is dimmed and does nothing; with no session all three are.
+ */
+@Composable
+private fun SkipCard(media: MediaState?) {
+    val half = LocalHalfCard.current
+    val actions = media?.actions ?: 0L
+    val controls = media?.controller?.transportControls
+    fun seekBy(deltaMs: Long) {
+        val m = media ?: return
+        val state = m.controller.playbackState
+        if (SkipControls.canSeekTo(actions) && state != null) {
+            val now = SkipControls.currentPosition(state.position, state.lastPositionUpdateTime, state.playbackSpeed, m.isPlaying, android.os.SystemClock.elapsedRealtime())
+            val duration = m.controller.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+            m.controller.transportControls.seekTo(SkipControls.target(now, deltaMs, duration))
+        } else if (deltaMs < 0) m.controller.transportControls.rewind() else m.controller.transportControls.fastForward()
+    }
+    Card {
+        Text("⏩ Skip", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Spacer(Modifier.height(if (half) 6.dp else 10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (half) 8.dp else 12.dp)) {
+            SkipButton("−15", "Back 15 seconds", media != null && SkipControls.canSeekBack(actions)) { seekBy(-SkipControls.BACK_MS) }
+            SkipButton("+30", "Forward 30 seconds", media != null && SkipControls.canSeekForward(actions)) { seekBy(SkipControls.FORWARD_MS) }
+            SkipButton("⏭", "Next track", media != null && SkipControls.canNext(actions)) { controls?.skipToNext() }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.SkipButton(label: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val half = LocalHalfCard.current
+    Box(
+        Modifier
+            .weight(1f)
+            .height(if (half) 88.dp else 132.dp)
+            .alpha(if (enabled) 1f else 0.3f)
+            .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .accessibleButton(description, enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (enabled) Accent else Color.White, fontSize = if (half) 30.sp else 48.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
