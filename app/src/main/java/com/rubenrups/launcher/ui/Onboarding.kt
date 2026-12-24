@@ -118,7 +118,7 @@ fun OnboardingScreen(viewModel: LauncherViewModel, onFinish: () -> Unit) {
     }
 
     fun open(intent: Intent) {
-        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        context.safeStart(intent)
     }
 
     // New phone? Restore a saved backup first, so the rest of the guide starts from your own settings.

@@ -35,7 +35,7 @@ fun openNotification(context: Context, item: NotificationItem) {
     val opened = item.contentIntent?.sendAllowingLaunch(context) == true
     if (!opened) {
         context.packageManager.getLaunchIntentForPackage(item.packageName)?.let {
-            runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            context.safeStart(it)
         }
     }
     if (item.autoCancel) NotificationStore.dismiss(item.key)

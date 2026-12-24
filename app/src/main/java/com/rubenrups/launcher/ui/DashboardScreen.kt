@@ -531,7 +531,7 @@ internal fun NavigationCard(nav: NavigationState, modifier: Modifier = Modifier,
             val opened = nav.contentIntent?.sendAllowingLaunch(context) == true
             if (!opened) {
                 context.packageManager.getLaunchIntentForPackage(nav.packageName)?.let {
-                    runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    context.safeStart(it)
                 }
             }
         },
@@ -650,7 +650,7 @@ private fun QuickSettingsCard(viewModel: LauncherViewModel) {
         onDispose { runCatching { camera.unregisterTorchCallback(callback) } }
     }
     fun open(action: String) {
-        runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        context.safeStart(Intent(action))
     }
 
     // Lock and the system's quick-settings panel go through the gesture accessibility service; without it they
@@ -722,10 +722,7 @@ private fun ParkedCard(viewModel: LauncherViewModel, spot: GeoFix?, parkedOn: Bo
                 Text(agoText(System.currentTimeMillis() - spot.timeMs), color = Color.White.copy(alpha = 0.7f), fontSize = if (half) 13.sp else 16.sp)
                 ParkedButton("🚶 Walk back") {
                     val uri = Uri.parse("google.navigation:q=${spot.lat},${spot.lng}&mode=w")
-                    val viaMaps = Intent(Intent.ACTION_VIEW, uri).setPackage(MAPS_PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    if (runCatching { context.startActivity(viaMaps) }.isFailure) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }
+                    openNavigation(context, uri)
                 }
                 Text(
                     "Clear",
@@ -768,7 +765,7 @@ private fun AgendaCard(events: List<AgendaEvent>, hasPermission: Boolean, onAsk:
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable { runCatching { context.startActivity(CalendarReader.viewIntent(event.eventId, event.begin, event.end).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    .clickable { context.safeStart(CalendarReader.viewIntent(event.eventId, event.begin, event.end)) }
                     .padding(vertical = if (half) 6.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -970,16 +967,13 @@ private fun NavigateCard(destinations: List<Destination>, onOpenSettings: () -> 
     val context = LocalContext.current
     fun navigateTo(address: String) {
         val uri = Uri.parse("google.navigation:q=" + Uri.encode(address) + "&mode=d")
-        val viaMaps = Intent(Intent.ACTION_VIEW, uri).setPackage(MAPS_PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // Without the Maps app, let any navigation app that understands the link take it.
-        if (runCatching { context.startActivity(viaMaps) }.isFailure) {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
+        // Maps first; without it, any navigation app that understands the link takes it.
+        openNavigation(context, uri)
     }
     fun openMaps() {
         val launch = context.packageManager.getLaunchIntentForPackage(MAPS_PACKAGE)
             ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
-        runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        context.safeStart(launch)
     }
 
     // Places with an address, then Maps; a hint tile to add places when there are none yet.
@@ -1127,9 +1121,9 @@ private fun CallsCard(contacts: List<CallContact>, direct: Boolean, onOpenSettin
     val context = LocalContext.current
     fun call(contact: CallContact) {
         val uri = Uri.parse("tel:" + Uri.encode(contact.number))
-        val permitted = context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val permitted = context.hasPermission(android.Manifest.permission.CALL_PHONE)
         val action = if (direct && permitted) Intent.ACTION_CALL else Intent.ACTION_DIAL
-        runCatching { context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        context.safeStart(Intent(action, uri))
     }
     Card {
         CardTitle("📞 Call")
@@ -1311,7 +1305,7 @@ private fun DeciderDieCard(viewModel: LauncherViewModel, dieMode: String) {
 private fun SpeedometerCard(mph: Boolean, showGauge: Boolean, max: Int) {
     val context = LocalContext.current
     val half = LocalHalfCard.current
-    var permitted by remember { mutableStateOf(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    var permitted by remember { mutableStateOf(context.hasPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)) }
     var resumed by remember { mutableStateOf(true) }
     var asleep by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf(SpeedSession()) }
@@ -1326,7 +1320,7 @@ private fun SpeedometerCard(mph: Boolean, showGauge: Boolean, max: Int) {
                     resumed = true
                     asleep = false
                     still = StillTimer()
-                    permitted = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    permitted = context.hasPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
                 }
                 androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> resumed = false
                 else -> Unit
@@ -1429,7 +1423,7 @@ private fun RoadWarningCard(item: NotificationItem) {
                 val opened = item.contentIntent?.sendAllowingLaunch(context) == true
                 if (!opened) {
                     context.packageManager.getLaunchIntentForPackage(item.packageName)?.let {
-                        runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        context.safeStart(it)
                     }
                 }
             }
