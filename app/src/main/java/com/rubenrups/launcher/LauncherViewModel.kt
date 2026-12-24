@@ -157,13 +157,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             settings.map { it.folders }.distinctUntilChanged(),
             settings.map { it.usage }.distinctUntilChanged(),
             settings.map { listOf(it.drawerSort, it.drawerFolderSort, it.drawerFoldersPosition, it.mostUsedWindow) }.distinctUntilChanged(),
-        ) { apps, folders, usage, order ->
+            settings.map { it.drawerShowFolderApps }.distinctUntilChanged(),
+        ) { apps, folders, usage, order, showFolderApps ->
             val byKey = apps.associateBy { it.key }
-            val inFolder = folders.flatMapTo(HashSet()) { it.appKeys }
             val all = ArrayList<Entry>()
             folders.forEach { f -> all.add(f.resolve(byKey, usage)) }
             // The App drawer button can sit in a folder, but listing it loose inside the drawer itself would be silly.
-            apps.filter { it.key !in inFolder && it.key != VirtualApps.drawer.key }.forEach { all.add(AppEntry(it)) }
+            // With drawerShowFolderApps the apps inside folders get a plain row here too (like in search).
+            DrawerSort.listedAppKeys(apps.map { it.key }, folders, showFolderApps, VirtualApps.drawer.key)
+                .forEach { k -> byKey[k]?.let { all.add(AppEntry(it)) } }
             DrawerSort.arrange(all, appSort = order[0], folderSort = order[1], folderPosition = order[2], usage = usage, window = order[3])
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -624,6 +626,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 else -> f.copy(appKeys = f.appKeys - app.key)
             }
         })
+    }
+
+    /** Whether the folder's apps also get a plain row in the drawer list (the per-folder counterpart of the global setting). */
+    fun setFolderShowInDrawer(folderId: String, show: Boolean) = update { s ->
+        s.copy(folders = s.folders.map { f -> if (f.id == folderId) f.copy(showInDrawer = show) else f })
     }
 
     fun removeFromFolder(app: AppInfo) = update { s ->

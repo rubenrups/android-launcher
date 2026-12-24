@@ -40,6 +40,7 @@
     <string name="dashboard_screen_it_is_saved_when_your">It is saved when your car\'s Bluetooth disconnects after a drive with car mode open.</string>
     <string name="dashboard_screen_clear">Clear</string>
     <string name="dashboard_screen_nothing_coming_up">Nothing coming up</string>
+    <string name="dashboard_screen_grant_calendar_access">Grant calendar access →</string>
     <string name="dashboard_screen_nothing_is_playing">Nothing is playing</string>
     <string name="dashboard_screen_choose_apps_for_quick_launch">＋ Choose apps for quick launch</string>
     <string name="dashboard_screen_choose_people_to_call">＋ Choose people to call</string>
