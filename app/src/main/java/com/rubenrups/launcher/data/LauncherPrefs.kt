@@ -54,6 +54,7 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val RAIL = "agenda_rail"
     const val WARNING = "roadwarning"
     const val DIE = "die"
 
@@ -83,6 +84,7 @@ object DashboardModules {
         ETA to "Arrival strip",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
+        RAIL to "Agenda rail",
         APPS to "Quick launch apps",
         RECENTS to "Recent apps",
         CALLS to "Call buttons",
@@ -385,6 +387,11 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The agenda rail card: next events as chips. Switched on in settings, which asks for the calendar permission. */
+    val carRailOn: Boolean = false,
+    val carRailCount: Int = AgendaRail.DEFAULT_COUNT,
+    /** Calendar ids to show; empty = every visible calendar. */
+    val carRailCalendars: Set<Long> = emptySet(),
     /** The decider die card: switched on in settings; the chosen mode (a [DieMode] key) is remembered across restarts. */
     val carDieOn: Boolean = false,
     val carDieMode: String = DieMode.COIN.key,
@@ -704,6 +711,9 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carRailOn = prefs.getBoolean(KEY_CAR_RAIL_ON, false),
+        carRailCount = AgendaRail.clampCount(prefs.getInt(KEY_CAR_RAIL_COUNT, AgendaRail.DEFAULT_COUNT)),
+        carRailCalendars = AgendaRail.decodeCalendars(prefs.getString(KEY_CAR_RAIL_CALENDARS, null), SEPARATOR),
         carWarnOn = prefs.getBoolean(KEY_CAR_WARN_ON, true),
         carWarnBelow = prefs.getBoolean(KEY_CAR_WARN_BELOW, false),
         carWarnKeywords = prefs.getString(KEY_CAR_WARN_KEYWORDS, "").orEmpty(),
@@ -901,6 +911,9 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putBoolean(KEY_CAR_RAIL_ON, s.carRailOn)
+            .putInt(KEY_CAR_RAIL_COUNT, AgendaRail.clampCount(s.carRailCount))
+            .putString(KEY_CAR_RAIL_CALENDARS, AgendaRail.encodeCalendars(s.carRailCalendars, SEPARATOR))
             .putBoolean(KEY_CAR_WARN_ON, s.carWarnOn)
             .putBoolean(KEY_CAR_WARN_BELOW, s.carWarnBelow)
             .putString(KEY_CAR_WARN_KEYWORDS, s.carWarnKeywords)
@@ -1210,6 +1223,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_RAIL_ON = "car_rail_on"
+        const val KEY_CAR_RAIL_COUNT = "car_rail_count"
+        const val KEY_CAR_RAIL_CALENDARS = "car_rail_calendars"
         const val KEY_CAR_WARN_ON = "car_warn_on"
         const val KEY_CAR_WARN_BELOW = "car_warn_below"
         const val KEY_CAR_WARN_KEYWORDS = "car_warn_keywords"

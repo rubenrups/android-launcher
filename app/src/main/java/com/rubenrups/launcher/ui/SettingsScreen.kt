@@ -38,6 +38,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
+import com.rubenrups.launcher.data.AgendaRail
+import com.rubenrups.launcher.data.CalendarInfo
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -999,6 +1004,41 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch for the agenda rail card: asks for calendar access only when it is switched on; optional per-calendar filter. */
+@Composable
+private fun AgendaRailCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.update { it.copy(carRailOn = true) }
+    }
+    val calendars by produceState(emptyList<CalendarInfo>(), settings.carRailOn) {
+        value = if (settings.carRailOn) withContext(Dispatchers.IO) { CalendarReader.visibleCalendars(context) } else emptyList()
+    }
+    Group("Agenda rail card") {
+        SwitchRow(
+            "Show the agenda rail",
+            settings.carRailOn,
+            subtitle = "The next events today as big chips with the start time. Read from the calendar on the phone, no internet",
+        ) { on ->
+            if (on && !CalendarReader.hasPermission(context)) ask.launch(Manifest.permission.READ_CALENDAR) else viewModel.update { it.copy(carRailOn = on) }
+        }
+        if (settings.carRailOn) {
+            SliderRow("Events shown", "${settings.carRailCount}", settings.carRailCount.toFloat(), 3f..4f) { v ->
+                viewModel.update { it.copy(carRailCount = AgendaRail.clampCount(v.roundToInt())) }
+            }
+            if (calendars.size > 1) {
+                Hint("Calendars: all visible calendars are shown unless you untick some.")
+                calendars.forEach { cal ->
+                    SwitchRow(cal.name, settings.carRailCalendars.isEmpty() || cal.id in settings.carRailCalendars) { on ->
+                        viewModel.update { it.copy(carRailCalendars = AgendaRail.toggle(it.carRailCalendars, calendars, cal.id, on)) }
+                    }
+                }
+            }
+        }
+        Hint("The event that is happening now pulses softly. With nothing left today it says the rest of the day is free. Tap a chip to open the event.")
+    }
+}
+
 /** The road-warning strip: on/off, above or below navigation, and the keywords that decide what counts as a warning. */
 @Composable
 private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
@@ -1237,6 +1277,7 @@ private fun DashboardPage(
             }
             Hint("Most used counts apps opened from the launcher. The card itself is switched on or off in the list below.")
         }
+    AgendaRailCardGroup(viewModel, settings)
     }
 }
 
