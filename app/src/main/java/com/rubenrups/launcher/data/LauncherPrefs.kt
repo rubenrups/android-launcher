@@ -1007,7 +1007,7 @@ class LauncherPrefs(context: Context) {
         JSONArray().apply {
             folders.forEach { f ->
                 put(
-                    JSONObject().put("id", f.id).put("name", f.name).put("apps", JSONArray(f.appKeys)).put("sort", f.sort.name).put("icon", f.icon.orEmpty()),
+                    JSONObject().put("id", f.id).put("name", f.name).put("apps", JSONArray(f.appKeys)).put("sort", f.sort.name).put("icon", f.icon.orEmpty()).put("showInDrawer", f.showInDrawer),
                 )
             }
         }.toString()
@@ -1025,6 +1025,7 @@ class LauncherPrefs(context: Context) {
                     appKeys = (0 until apps.length()).map { apps.getString(it) },
                     sort = runCatching { FolderSort.valueOf(o.optString("sort")) }.getOrDefault(FolderSort.A_Z),
                     icon = o.optString("icon").takeIf { it.isNotBlank() },
+                    showInDrawer = o.optBoolean("showInDrawer", false),
                 )
             }
         }.getOrDefault(emptyList())
