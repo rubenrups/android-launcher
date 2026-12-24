@@ -54,6 +54,7 @@ object DashboardModules {
     const val PARKED = "parked"
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
+    const val RADIO = "radio"
     const val WARNING = "roadwarning"
     const val DIE = "die"
 
@@ -80,6 +81,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
+        RADIO to "Radio presets",
         ETA to "Arrival strip",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
@@ -385,6 +387,9 @@ data class LauncherSettings(
     val carSpeedoGauge: Boolean = true,
     /** Top of the arc gauge's scale, in the chosen unit. */
     val carSpeedoMax: Int = SpeedoGauge.DEFAULT_MAX,
+    /** The radio card: big preset tiles that play a pinned public stream. */
+    val carRadioOn: Boolean = false,
+    val carRadioPresets: List<RadioPreset> = RadioPresets.defaults,
     /** The decider die card: switched on in settings; the chosen mode (a [DieMode] key) is remembered across restarts. */
     val carDieOn: Boolean = false,
     val carDieMode: String = DieMode.COIN.key,
@@ -704,6 +709,13 @@ class LauncherPrefs(context: Context) {
         carSpeedoMph = prefs.getBoolean(KEY_CAR_SPEEDO_MPH, false),
         carSpeedoGauge = prefs.getBoolean(KEY_CAR_SPEEDO_GAUGE, true),
         carSpeedoMax = SpeedoGauge.clampMax(prefs.getInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.DEFAULT_MAX)),
+        carRadioOn = prefs.getBoolean(KEY_CAR_RADIO_ON, false),
+        carRadioPresets = RadioPresets.normalize(List(RadioPresets.COUNT) { i ->
+            RadioPreset(
+                prefs.getString(KEY_CAR_RADIO_LABEL + i, RadioPresets.defaults[i].label).orEmpty(),
+                prefs.getString(KEY_CAR_RADIO_URL + i, RadioPresets.defaults[i].url).orEmpty(),
+            )
+        }),
         carWarnOn = prefs.getBoolean(KEY_CAR_WARN_ON, true),
         carWarnBelow = prefs.getBoolean(KEY_CAR_WARN_BELOW, false),
         carWarnKeywords = prefs.getString(KEY_CAR_WARN_KEYWORDS, "").orEmpty(),
@@ -901,6 +913,8 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_SPEEDO_MPH, s.carSpeedoMph)
             .putBoolean(KEY_CAR_SPEEDO_GAUGE, s.carSpeedoGauge)
             .putInt(KEY_CAR_SPEEDO_MAX, SpeedoGauge.clampMax(s.carSpeedoMax))
+            .putBoolean(KEY_CAR_RADIO_ON, s.carRadioOn)
+            .also { e -> RadioPresets.normalize(s.carRadioPresets).forEachIndexed { i, p -> e.putString(KEY_CAR_RADIO_LABEL + i, p.label).putString(KEY_CAR_RADIO_URL + i, p.url) } }
             .putBoolean(KEY_CAR_WARN_ON, s.carWarnOn)
             .putBoolean(KEY_CAR_WARN_BELOW, s.carWarnBelow)
             .putString(KEY_CAR_WARN_KEYWORDS, s.carWarnKeywords)
@@ -1210,6 +1224,9 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_SPEEDO_MPH = "car_speedo_mph"
         const val KEY_CAR_SPEEDO_GAUGE = "car_speedo_gauge"
         const val KEY_CAR_SPEEDO_MAX = "car_speedo_max"
+        const val KEY_CAR_RADIO_ON = "car_radio_on"
+        const val KEY_CAR_RADIO_LABEL = "car_radio_label_"
+        const val KEY_CAR_RADIO_URL = "car_radio_url_"
         const val KEY_CAR_WARN_ON = "car_warn_on"
         const val KEY_CAR_WARN_BELOW = "car_warn_below"
         const val KEY_CAR_WARN_KEYWORDS = "car_warn_keywords"

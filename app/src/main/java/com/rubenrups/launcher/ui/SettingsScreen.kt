@@ -69,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
+import com.rubenrups.launcher.data.RadioPresets
+import com.rubenrups.launcher.data.RadioPreset
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -999,6 +1001,37 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch for the radio card, and the label and stream address of each of its four preset tiles. */
+@Composable
+private fun RadioCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("Radio card") {
+        SwitchRow(
+            "Show radio presets",
+            settings.carRadioOn,
+            subtitle = "Big tiles that play a public radio stream. Tap the playing tile to stop",
+        ) { on -> viewModel.update { it.copy(carRadioOn = on) } }
+        if (settings.carRadioOn) {
+            settings.carRadioPresets.forEachIndexed { i, preset ->
+                fun change(new: RadioPreset) = viewModel.update { st ->
+                    st.copy(carRadioPresets = RadioPresets.normalize(st.carRadioPresets.toMutableList().also { it[i] = new }))
+                }
+                Hint("Preset ${i + 1}")
+                Field(preset.label, "Name on the tile") { v -> change(preset.copy(label = v.take(RadioPresets.MAX_LABEL))) }
+                Field(preset.url, "Stream address (https://…)") { v -> change(preset.copy(url = v)) }
+                if (preset.url.isNotBlank() && !preset.playable) Hint("This is not a web address, so the tile cannot play it.")
+            }
+            Row(Modifier.fillMaxWidth().clickable { viewModel.update { it.copy(carRadioPresets = RadioPresets.defaults) } }.padding(16.dp)) {
+                Text("Reset to the example stations", color = Accent, fontSize = 16.sp)
+            }
+        }
+        Hint(
+            "Plays the stream directly with Android's media player: no account and no cloud. The radio keeps playing " +
+                "with the screen off, shows a media notification, and pauses when another app takes over the audio. " +
+                "Only https addresses work on Android; the example stations are placeholders you can replace."
+        )
+    }
+}
+
 /** The road-warning strip: on/off, above or below navigation, and the keywords that decide what counts as a warning. */
 @Composable
 private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
@@ -1203,6 +1236,7 @@ private fun DashboardPage(
     Section("DASHBOARD/perCard") {
         ParkedCardGroup(viewModel, settings)
         SpeedometerCardGroup(viewModel, settings)
+        RadioCardGroup(viewModel, settings)
         Group("Decider die card") {
             SwitchRow("Show a decider die", settings.carDieOn, subtitle = "Tap to roll; hold to switch between coin flip, d6 and d20") { v -> viewModel.update { it.copy(carDieOn = v) } }
         }
