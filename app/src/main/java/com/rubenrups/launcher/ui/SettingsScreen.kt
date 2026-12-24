@@ -999,6 +999,25 @@ private fun SpeedometerCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch for the rain radar card. It uses fine location when that is already granted; otherwise a pinned place. */
+@Composable
+private fun RainRadarCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("Rain radar card") {
+        SwitchRow(
+            "Show when the rain arrives",
+            settings.carRainOn,
+            subtitle = "Minutes until the next shower, with the next hour in blobs. Data from buienradar.nl",
+        ) { on -> viewModel.update { it.copy(carRainOn = on) } }
+        if (settings.carRainOn) {
+            Field(settings.carRainPin, "Fixed place: city or lat, lon") { v -> viewModel.update { it.copy(carRainPin = v) } }
+        }
+        Hint(
+            "Uses your precise location if the speedometer (or anything else) already has that permission; this card " +
+                "never asks for it. Without it, the place above is used. Updates every 5 minutes while car mode is open."
+        )
+    }
+}
+
 /** The road-warning strip: on/off, above or below navigation, and the keywords that decide what counts as a warning. */
 @Composable
 private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
@@ -1203,6 +1222,7 @@ private fun DashboardPage(
     Section("DASHBOARD/perCard") {
         ParkedCardGroup(viewModel, settings)
         SpeedometerCardGroup(viewModel, settings)
+        RainRadarCardGroup(viewModel, settings)
         Group("Decider die card") {
             SwitchRow("Show a decider die", settings.carDieOn, subtitle = "Tap to roll; hold to switch between coin flip, d6 and d20") { v -> viewModel.update { it.copy(carDieOn = v) } }
         }

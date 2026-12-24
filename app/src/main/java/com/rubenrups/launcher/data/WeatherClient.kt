@@ -72,6 +72,11 @@ object WeatherClient {
         return points
     }
 
+    /** Latitude and longitude of a city name (same lookup and memory as the weather), or null when unknown. */
+    @Synchronized
+    fun coordinates(city: String): Pair<Double, Double>? =
+        (places[city] ?: geocode(city)?.also { places[city] = it })?.let { it.lat to it.lon }
+
     private fun geocode(city: String): Place? {
         val results = JSONObject(
             get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + Uri.encode(city))
