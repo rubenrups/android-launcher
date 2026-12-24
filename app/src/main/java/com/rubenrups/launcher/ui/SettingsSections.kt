@@ -78,7 +78,7 @@ internal object SettingsTaxonomy {
             s("places", "Buttons and places", "Quick launch apps", "Navigation places"),
             s(
                 "perCard", "Settings per card",
-                "Parked car card", "Speedometer card", "Decider die card", "Road warning card", "Volume card", "Notifications card", "Media card", "Recent apps card",
+                "Parked car card", "Speedometer card", "Decider die card", "Road warning card", "Defrost countdown card", "Volume card", "Notifications card", "Media card", "Recent apps card",
             ),
         ) + page(
             "NOTIFICATIONS",

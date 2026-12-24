@@ -67,4 +67,6 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json is only a stub in the android.jar used by unit tests; DefrostTest parses real JSON.
+    testImplementation("org.json:json:20240303")
 }

@@ -55,6 +55,7 @@ object DashboardModules {
     const val AGENDA = "agenda"
     const val SPEEDO = "speedometer"
     const val WARNING = "roadwarning"
+    const val DEFROST = "defrost"
     const val DIE = "die"
 
     /**
@@ -80,6 +81,7 @@ object DashboardModules {
         NAVIGATION to "Navigation",
         PARKED to "Parked car",
         SPEEDO to "Speedometer",
+        DEFROST to "Defrost countdown",
         ETA to "Arrival strip",
         NOTIFICATIONS to "Notifications",
         AGENDA to "Agenda",
@@ -392,6 +394,8 @@ data class LauncherSettings(
     val carWarnOn: Boolean = true,
     val carWarnBelow: Boolean = false,
     val carWarnKeywords: String = "",
+    /** The defrost countdown card: estimated time to a clear windshield when it is freezing outside. */
+    val carDefrostOn: Boolean = false,
     /** Swipes inside car mode: a [GestureActions] key or an app key; empty = nothing. */
     val carSwipeUp: String = GestureActions.NONE,
     val carSwipeDown: String = GestureActions.CLOSE,
@@ -707,6 +711,7 @@ class LauncherPrefs(context: Context) {
         carWarnOn = prefs.getBoolean(KEY_CAR_WARN_ON, true),
         carWarnBelow = prefs.getBoolean(KEY_CAR_WARN_BELOW, false),
         carWarnKeywords = prefs.getString(KEY_CAR_WARN_KEYWORDS, "").orEmpty(),
+        carDefrostOn = prefs.getBoolean(KEY_CAR_DEFROST_ON, false),
         carSwipeUp = prefs.getString(KEY_CAR_UP, GestureActions.NONE).orEmpty(),
         carSwipeDown = prefs.getString(KEY_CAR_DOWN, GestureActions.CLOSE).orEmpty(),
         carSwipeLeft = prefs.getString(KEY_CAR_LEFT, GestureActions.NEXT).orEmpty(),
@@ -904,6 +909,7 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_CAR_WARN_ON, s.carWarnOn)
             .putBoolean(KEY_CAR_WARN_BELOW, s.carWarnBelow)
             .putString(KEY_CAR_WARN_KEYWORDS, s.carWarnKeywords)
+            .putBoolean(KEY_CAR_DEFROST_ON, s.carDefrostOn)
             .putString(KEY_CAR_UP, s.carSwipeUp)
             .putString(KEY_CAR_DOWN, s.carSwipeDown)
             .putString(KEY_CAR_LEFT, s.carSwipeLeft)
@@ -1213,6 +1219,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_CAR_WARN_ON = "car_warn_on"
         const val KEY_CAR_WARN_BELOW = "car_warn_below"
         const val KEY_CAR_WARN_KEYWORDS = "car_warn_keywords"
+        const val KEY_CAR_DEFROST_ON = "car_defrost_on"
         const val KEY_CAR_UP = "car_swipe_up"
         const val KEY_CAR_DOWN = "car_swipe_down"
         const val KEY_CAR_LEFT = "car_swipe_left"

@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubenrups.launcher.LauncherViewModel
 import com.rubenrups.launcher.GestureService
 import com.rubenrups.launcher.data.HomeCards
+import com.rubenrups.launcher.data.DefrostEstimate
 import com.rubenrups.launcher.data.SpeedUnit
 import com.rubenrups.launcher.notifications.RoadWarning
 import com.rubenrups.launcher.data.SpeedoGauge
@@ -1022,6 +1023,22 @@ private fun RoadWarningCardGroup(viewModel: LauncherViewModel, settings: Launche
     }
 }
 
+/** Switch for the defrost countdown card. Uses the device location when granted, else the weather city. */
+@Composable
+private fun DefrostCardGroup(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    Group("Defrost countdown card") {
+        SwitchRow(
+            "Show a defrost countdown",
+            settings.carDefrostOn,
+            subtitle = "Estimated minutes until the windshield is clear, only when it is below 3 °C outside",
+        ) { v -> viewModel.update { it.copy(carDefrostOn = v) } }
+        Hint(
+            DefrostEstimate.INFO_LINE + " Temperature from Open-Meteo, refreshed every 20 minutes, at your device " +
+                "location when location is allowed, otherwise at the weather city (Settings → Home)."
+        )
+    }
+}
+
 @Composable
 private fun DashboardPage(
     viewModel: LauncherViewModel,
@@ -1207,6 +1224,7 @@ private fun DashboardPage(
             SwitchRow("Show a decider die", settings.carDieOn, subtitle = "Tap to roll; hold to switch between coin flip, d6 and d20") { v -> viewModel.update { it.copy(carDieOn = v) } }
         }
         RoadWarningCardGroup(viewModel, settings)
+        DefrostCardGroup(viewModel, settings)
         Group("Volume card") {
             SwitchRow("Mute button", settings.carVolumeMute, subtitle = "On the media volume row") { v -> viewModel.update { it.copy(carVolumeMute = v) } }
             SwitchRow("Ringtone volume too", settings.carVolumeRing, subtitle = "A second slider; may be refused while do-not-disturb is on") { v ->
